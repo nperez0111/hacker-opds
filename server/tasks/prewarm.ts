@@ -1,5 +1,5 @@
 import { defineTask } from "nitro/task";
-import pLimit from "p-limit";
+import { limitConcurrency } from "~/core/concurrency";
 
 import { reapStaleBuilds } from "~/build/artifacts";
 import { buildEditionEpub, editionsNeedingDigest } from "~/build/edition";
@@ -86,7 +86,7 @@ export default defineTask({
     // Article fetches dominate the wall time and each is already rate-limited
     // per host inside the fetcher, so a small pool is plenty. One pool for the
     // whole run, shared by both passes.
-    const limit = pLimit(cfg.fetchConcurrency);
+    const limit = limitConcurrency(cfg.fetchConcurrency);
 
     const buildOne = (storyId: number) =>
       limit(async () => {

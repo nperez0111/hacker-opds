@@ -10,7 +10,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import JSZip from "jszip";
-import { XMLValidator } from "fast-xml-parser";
+import { parseXml as expectWellFormed } from "./helpers/xml";
 import { mockEvent, HTTPError, type H3Event } from "nitro/h3";
 
 import { resetConfig, setConfigForTests } from "~/config";
@@ -161,11 +161,6 @@ async function openEpub(bytes: Uint8Array) {
     return file.async("string");
   };
   return { zip, text, names: Object.keys(zip.files) };
-}
-
-function expectWellFormed(xml: string, label: string): void {
-  const result = XMLValidator.validate(xml);
-  if (result !== true) throw new Error(`${label} is not well-formed: ${JSON.stringify(result)}`);
 }
 
 function event(params: Record<string, string>, headers: Record<string, string> = {}): H3Event {

@@ -2,20 +2,10 @@
 
 # hacker-opds container image.
 #
-# Three stages so the runtime layer carries neither the source tree nor the
-# build toolchain: `deps` resolves node_modules, `build` produces .output, and
-# `runtime` copies only what the server actually opens at request time.
-#
-# Alpine. The one real risk in choosing musl is @resvg/resvg-js, which ships a
-# prebuilt native addon per platform+libc and is the only thing here with no
-# pure-JS fallback. Its musl builds for both x64 and arm64 are published and
-# already pinned in bun.lock, and a container built this way was checked against
-# the real database: covers and EPUBs came out byte-for-byte identical to the
-# glibc image, which matters because those bytes are hashed into ETags.
-#
-# 220MB to 115MB, and 83MB of what is left is the bun binary itself.
+# Build on the official Bun Alpine image; copy only the Nitro output and
+# Bun's runtime dependencies into a shell-free final image.
 
-ARG BUN_VERSION=1.3.14
+ARG BUN_VERSION=1.4.5
 
 # ---------------------------------------------------------------------------
 # deps - resolve node_modules for the target platform.
@@ -35,29 +25,43 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
 # ---------------------------------------------------------------------------
 FROM oven/bun:${BUN_VERSION}-alpine AS build
 WORKDIR /app
+# Vite's WASM import lexer needs SIMD, which Bun doesn't expose on every
+# x64 CPU (including emulated CI builds). Node is only used to run Vite.
+RUN apk add --no-cache nodejs
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN bun run build
+RUN node node_modules/vite/bin/vite.js build \
+    && bun run scripts/build-ops.ts
+
+# Nitro traces both libc variants on Linux. The final image uses musl on
+# both amd64 and arm64. Check the remaining addon before shipping it.
+RUN rm -rf .output/server/node_modules/@resvg/resvg-js-linux-*-gnu \
+    && cd .output/server \
+    && bun -e 'new (require("@resvg/resvg-js").Resvg)(`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>`).render()'
 
 # ---------------------------------------------------------------------------
-# runtime
+# runtime files - assemble a minimal musl root filesystem
 # ---------------------------------------------------------------------------
-FROM oven/bun:${BUN_VERSION}-alpine AS runtime
+FROM oven/bun:${BUN_VERSION}-alpine AS runtime-files
+RUN apk add --no-cache ca-certificates tzdata \
+    && mkdir -p /rootfs/lib /rootfs/usr/lib /rootfs/usr/local/bin \
+        /rootfs/usr/share /rootfs/etc/ssl /rootfs/data /rootfs/tmp /rootfs/home/bun \
+    && cp -a /lib/ld-musl-*.so.1 /lib/libc.musl-*.so.1 /rootfs/lib/ \
+    && cp -L /usr/lib/libstdc++.so.6 /rootfs/usr/lib/libstdc++.so.6 \
+    && cp -L /usr/lib/libgcc_s.so.1 /rootfs/usr/lib/libgcc_s.so.1 \
+    && cp /usr/local/bin/bun /rootfs/usr/local/bin/ \
+    && cp /etc/ssl/cert.pem /rootfs/etc/ssl/cert.pem \
+    && cp -a /usr/share/zoneinfo /rootfs/usr/share/ \
+    && grep '^bun:' /etc/passwd > /rootfs/etc/passwd \
+    && grep '^bun:' /etc/group > /rootfs/etc/group \
+    && chown bun:bun /rootfs/data /rootfs/home/bun \
+    && chmod 1777 /rootfs/tmp
 
-# tzdata is not decoration. nitro's scheduled tasks (hourly prewarm, nightly
-# retention) are evaluated against process local time, so without a real zone
-# database the nightly job would fire at 04:30 UTC while editions are cut in
-# Europe/Amsterdam. Bun's bundled ICU covers EDITION_TZ formatting either way;
-# this is for the cron side.
-RUN apk add --no-cache tzdata
-
+# Keep Bun itself as the entrypoint runtime: the healthcheck, maintenance
+# scripts and isolated SVG subprocess all invoke the Bun CLI.
+FROM scratch AS runtime
+COPY --from=runtime-files /rootfs /
 WORKDIR /app
-
-# This is the whole application. A few packages are deliberately excluded from
-# the bundle (see vite.config.ts and the traceDeps list in nitro.config.ts) but
-# Nitro traces them into .output/server/node_modules, so nothing else needs
-# copying alongside - including the platform-specific @resvg addon, which is
-# resolved for this image's architecture during the build stage above.
 COPY --from=build /app/.output ./.output
 
 # Baked at build time by the workflow. src/health.ts prefers this over shelling
@@ -66,6 +70,9 @@ ARG GIT_SHA=""
 ENV GIT_SHA=${GIT_SHA}
 
 ENV NODE_ENV=production \
+    PATH=/usr/local/bin \
+    HOME=/home/bun \
+    USER=bun \
     PORT=3000 \
     DATA_DIR=/data \
     TZ=Europe/Amsterdam \
@@ -81,12 +88,6 @@ ENV NODE_ENV=production \
 # container without this mounted keeps a 90-day archive on its writable layer
 # and loses it on the next redeploy - see docker-compose.yml for a named volume.
 #
-# Only /data is chowned. Recursing over /app as well would rewrite every file
-# in .output, and because that is a separate layer from the COPY, docker would
-# store the whole bundle twice - 12.6MB of pure duplication. Leaving the code
-# root-owned and world-readable is also the stricter arrangement: the server
-# runs as bun and cannot modify its own bundle.
-RUN mkdir -p /data && chown bun:bun /data
 VOLUME ["/data"]
 
 USER bun
@@ -96,6 +97,6 @@ EXPOSE 3000
 # an error page), so liveness alone would never fail. Parsing for status "ok"
 # makes this catch the case a restart can actually fix: DATA_DIR unreadable.
 HEALTHCHECK --interval=60s --timeout=10s --start-period=15s --retries=3 \
-    CMD bun -e 'const r=await fetch("http://127.0.0.1:"+(process.env.PORT||3000)+"/healthz");const b=await r.json();process.exit(b.status==="ok"?0:1)'
+    CMD ["bun", "-e", "const r=await fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/healthz');const b=await r.json();process.exit(b.status==='ok'?0:1)"]
 
 CMD ["bun", "run", "/app/.output/server/index.mjs"]

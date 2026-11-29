@@ -1,18 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import JSZip from "jszip";
-import { XMLValidator } from "fast-xml-parser";
+import { parseXml as expectWellFormedXml } from "./helpers/xml";
 
 import { buildEpub, type EpubInput } from "~/epub/package";
 import { xhtmlDocument } from "~/epub/xhtml";
 
 const FIXED = new Date("2026-08-17T09:30:00.000Z");
-
-function expectWellFormedXml(xml: string) {
-  const result = XMLValidator.validate(xml, { allowBooleanAttributes: false });
-  if (result !== true) {
-    throw new Error(`${result.err.code}: ${result.err.msg} (line ${result.err.line})`);
-  }
-}
 
 function page(title: string, body: string) {
   return xhtmlDocument(title, body, { cssHref: "style.css" });

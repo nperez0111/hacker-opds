@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { XMLValidator } from "fast-xml-parser";
+import { parseXml as expectWellFormed } from "./helpers/xml";
 
 import {
   ACQUISITION_TYPE,
@@ -23,13 +23,6 @@ import { DEFAULTS } from "~/defaults";
 import type { StoryRow } from "~/core/edition";
 
 const BASE = 1_755_302_400; // 2025-08-16T00:00:00Z
-
-function expectWellFormed(xml: string, label = "xml") {
-  const result = XMLValidator.validate(xml);
-  if (result !== true) {
-    throw new Error(`${label} is not well-formed: ${JSON.stringify(result.err)}\n${xml}`);
-  }
-}
 
 function story(over: Partial<StoryRow> = {}): StoryRow {
   return {

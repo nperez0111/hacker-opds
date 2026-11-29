@@ -9,7 +9,7 @@
  * The scheduled `prewarm` task does this automatically; this exists for
  * backfilling a specific day and for poking at the pipeline during development.
  */
-import pLimit from "p-limit";
+import { limitConcurrency } from "~/core/concurrency";
 
 import { buildEditionEpub } from "~/build/edition";
 import { buildStoryEpub } from "~/build/story";
@@ -37,7 +37,7 @@ for (const s of stories.slice(0, 5)) {
 if (stories.length > 5) console.log(`  … and ${stories.length - 5} more`);
 
 if (flags.has("--build")) {
-  const limit = pLimit(cfg.fetchConcurrency);
+  const limit = limitConcurrency(cfg.fetchConcurrency);
   let ok = 0;
   let bad = 0;
   await Promise.all(

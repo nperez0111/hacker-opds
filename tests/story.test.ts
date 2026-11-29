@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import JSZip from "jszip";
-import { XMLValidator } from "fast-xml-parser";
+import { parseXml as expectWellFormed } from "./helpers/xml";
 
 import { resetConfig, setConfigForTests } from "~/config";
 import { getDb, resetDbForTests } from "~/db/client";
@@ -87,11 +87,6 @@ async function openEpub(bytes: Uint8Array) {
     return f.async("string");
   };
   return { zip, text, names: Object.keys(zip.files) };
-}
-
-function expectWellFormed(xml: string, label: string): void {
-  const res = XMLValidator.validate(xml);
-  if (res !== true) throw new Error(`${label} is not well-formed: ${JSON.stringify(res)}`);
 }
 
 beforeEach(() => {

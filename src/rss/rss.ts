@@ -25,7 +25,7 @@
  * uses. `content:encoded` carries entity-escaped markup, which is exactly what
  * the module's spec describes and what every reader unescapes.
  */
-import { DateTime } from "luxon";
+import { zonedInstant } from "~/core/time";
 import { config } from "~/config";
 import { xmlEscape } from "~/epub/xhtml";
 
@@ -120,20 +120,22 @@ export function xmlText(value: string): string {
  * belongs to, right up to the boundary: a story submitted at 00:30 Amsterdam
  * time belongs to that edition and should not read as 22:30 the previous day.
  *
- * luxon's `toRFC2822` is used rather than a format string because it pins the
- * locale to en-US internally. RFC 822 day and month names are not translatable,
- * so a format string would be one `LANG` away from emitting "dim." for Sunday
- * and being rejected.
+ * RFC 822 day and month names are fixed English abbreviations.
  */
 export function rfc822(input: Date | number, tz = config().editionTz): string {
-  const dt =
-    typeof input === "number"
-      ? DateTime.fromSeconds(input, { zone: tz })
-      : DateTime.fromJSDate(input, { zone: tz });
-  // An invalid zone yields an invalid DateTime and a null string; falling back
-  // to UTC keeps a misconfigured EDITION_TZ from emptying every date in the
-  // feed.
-  return dt.toRFC2822() ?? DateTime.fromJSDate(new Date(0)).toUTC().toRFC2822()!;
+  try {
+    const time = zonedInstant(typeof input === "number" ? input * 1000 : input.getTime(), tz);
+    const date = time.toPlainDate();
+    const weekday = date.toLocaleString("en-US", { weekday: "short" });
+    const month = date.toLocaleString("en-US", { month: "short" });
+    const day = String(date.day).padStart(2, "0");
+    const year = String(date.year).padStart(4, "0");
+    const clock = time.toPlainTime().toString({ smallestUnit: "second" });
+    const offset = time.offset.slice(0, 6).replace(":", "");
+    return `${weekday}, ${day} ${month} ${year} ${clock} ${offset}`;
+  } catch {
+    return "Thu, 01 Jan 1970 00:00:00 +0000";
+  }
 }
 
 function itemTag(item: RssItem): string {

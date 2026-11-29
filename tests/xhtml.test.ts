@@ -1,16 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { XMLValidator } from "fast-xml-parser";
+import { parseXml as expectWellFormedXml } from "./helpers/xml";
 import { toXhtmlFragment, xhtmlDocument, xmlEscape } from "~/epub/xhtml";
-
-/** Asserts a string is well-formed XML, surfacing the parser error if not. */
-function expectWellFormedXml(xml: string): void {
-  const result = XMLValidator.validate(xml);
-  if (result !== true) {
-    throw new Error(
-      `not well-formed XML: ${result.err.msg} (line ${result.err.line})\n${xml}`,
-    );
-  }
-}
 
 describe("toXhtmlFragment: well-formedness", () => {
   test("closes void elements", () => {

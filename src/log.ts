@@ -1,73 +1,66 @@
-/**
- * Structured logging.
- *
- * Two deliberate choices, both learned the hard way:
- *
- * 1. **Never `pino({ transport })`.** A transport spawns a worker thread that
- *    resolves its own entry point by file path. That path does not survive
- *    bundling, so the Nitro output dies with `ModuleNotFound .../worker.js` and
- *    then hangs for ten seconds in `_flushSync` on exit. Pretty printing is
- *    therefore wired up as a plain destination stream instead, which is
- *    synchronous, bundler-safe, and behaves identically.
- *
- * 2. **Lazy construction.** The logger reads `config()`, and config is only
- *    resolvable once the runtime is up. Building at import time would freeze in
- *    whatever defaults happened to be live, and would break `setConfigForTests`.
- */
-import pino, { type Logger } from "pino";
-import PinoPretty from "pino-pretty";
 import { config } from "~/config";
 
-let root: Logger | undefined;
-const children = new Map<string, Logger>();
+// Keep numeric levels and the JSON fields existing log consumers expect.
+const LEVELS = {
+  trace: 10, debug: 20, info: 30, warn: 40, error: 50, fatal: 60,
+} as const;
+type Level = keyof typeof LEVELS;
+type LogMethod = (fields: Record<string, unknown>, msg: string) => void;
+type Logger = Record<Level, LogMethod>;
 
-function build(): Logger {
+let settings: { threshold: number; pretty: boolean } | undefined;
+const loggers = new Map<string | undefined, Logger>();
+
+function loggerSettings() {
   const cfg = config();
-  const options = {
-    // Test runs are silent unless LOG_LEVEL is set explicitly. A passing
-    // suite that prints build chatter buries the assertion failures that
-    // actually matter, and several tests exercise error paths on purpose.
-    level:
-      process.env.NODE_ENV === "test" && !process.env.LOG_LEVEL
-        ? "silent"
-        : cfg.logLevel,
-    base: undefined, // drop pid/hostname; noise for a single-container app
-  };
-
-  if (!cfg.logPretty) return pino(options);
-
-  return pino(
-    options,
-    PinoPretty({
-      colorize: true,
-      translateTime: "HH:MM:ss.l",
-      ignore: "pid,hostname",
-    }),
-  );
+  // Tests exercise error paths on purpose. Keep their output quiet by default.
+  const level = process.env.NODE_ENV === "test" && !process.env.LOG_LEVEL
+    ? "silent"
+    : cfg.logLevel;
+  if (level === "silent") return { threshold: Infinity, pretty: cfg.logPretty };
+  if (!Object.hasOwn(LEVELS, level)) throw new Error(`unknown log level: ${level}`);
+  return { threshold: LEVELS[level as Level], pretty: cfg.logPretty };
 }
 
-/**
- * Logger for a subsystem, e.g. `log("build")`.
- *
- * Children are memoised so call sites can invoke this inline without
- * allocating a logger per call.
- */
+/** Logger for a subsystem, e.g. `log("build")`. */
 export function log(mod?: string): Logger {
-  root ??= build();
-  if (!mod) return root;
+  const existing = loggers.get(mod);
+  if (existing) return existing;
 
-  let child = children.get(mod);
-  if (!child) {
-    child = root.child({ mod });
-    children.set(mod, child);
-  }
-  return child;
+  // Read config lazily, once the runtime is up.
+  const { threshold, pretty } = settings ??= loggerSettings();
+  const method = (name: Level): LogMethod => (fields, msg) => {
+    const level = LEVELS[name];
+    if (level < threshold) return;
+
+    const time = Date.now();
+    if (pretty) {
+      const clock = new Date(time).toTimeString().slice(0, 8);
+      const ms = String(time % 1000).padStart(3, "0");
+      const scope = mod ? ` (${mod})` : "";
+      console.log(`[${clock}.${ms}] ${name.toUpperCase()}${scope}: ${msg}`,
+        Bun.inspect(fields, { colors: process.stdout.isTTY }));
+    } else {
+      console.log(JSON.stringify({ ...fields, level, time, mod, msg }));
+    }
+  };
+
+  const logger: Logger = {
+    trace: method("trace"),
+    debug: method("debug"),
+    info: method("info"),
+    warn: method("warn"),
+    error: method("error"),
+    fatal: method("fatal"),
+  };
+  loggers.set(mod, logger);
+  return logger;
 }
 
 /** Drops the memoised loggers so a later `log()` re-reads config. */
 export function resetLoggerForTests(): void {
-  root = undefined;
-  children.clear();
+  settings = undefined;
+  loggers.clear();
 }
 
 /**

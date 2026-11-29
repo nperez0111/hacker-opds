@@ -88,7 +88,7 @@ export const DEFAULTS = {
   respectRobots: false,
   userAgentContact: "",
 
-  // pino level: trace | debug | info | warn | error | fatal | silent
+  // trace | debug | info | warn | error | fatal | silent
   logLevel: "info",
   // Pretty-printed, human-readable logs. Off by default so production emits
   // NDJSON; the dev script turns it on.

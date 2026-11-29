@@ -243,7 +243,8 @@ export async function startServer(options: ServeOptions = {}): Promise<ServerHan
     mode === "dev"
       ? // `--bun` is mandatory: under Node's ESM loader the app cannot import
         // `bun:sqlite` and the dev server dies on the first request.
-        (["bun", ["--bun", "vite", "--port", String(port), "--strictPort", "--host", host]] as const)
+        // Some integration tests run two servers with different env settings.
+        (["bun", ["--bun", "vite", "--bypass-lock", "--port", String(port), "--strictPort", "--host", host]] as const)
       : (["bun", ["run", join(".output", "server", "index.mjs")]] as const);
 
   const child = spawn(command, [...args], {

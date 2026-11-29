@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { DateTime } from "luxon";
 import { bookAuthor, dayWindow, hostOf, shiftDate, yesterday } from "~/core/edition";
 
 const TZ = "Europe/Amsterdam";
@@ -13,11 +12,8 @@ describe("dayWindow", () => {
 
   test("starts at local midnight, not UTC midnight", () => {
     const w = dayWindow("2026-08-16", TZ);
-    const start = DateTime.fromSeconds(w.startUnix, { zone: TZ });
-    expect(start.hour).toBe(0);
-    expect(start.minute).toBe(0);
     // CEST is UTC+2 in August, so local midnight is 22:00 UTC the day before.
-    expect(DateTime.fromSeconds(w.startUnix, { zone: "utc" }).hour).toBe(22);
+    expect(new Date(w.startUnix * 1000).toISOString()).toBe("2026-08-15T22:00:00.000Z");
   });
 
   test("is 23h on the spring-forward DST day", () => {

@@ -5,9 +5,9 @@
  * `editionHeading`, so page rendering stays testable without a clock or a
  * database.
  */
-import { DateTime } from "luxon";
 import { config } from "~/config";
 import type { StoryRow } from "~/core/edition";
+import { zonedDate, zonedInstant } from "~/core/time";
 
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
@@ -55,14 +55,27 @@ export function storyMetaParts(
  * name the wrong day.
  */
 export function longDate(date: string, tz = config().editionTz): string {
-  const dt = DateTime.fromISO(date, { zone: tz });
-  return dt.isValid ? dt.toFormat("cccc, d LLLL yyyy") : date;
+  try {
+    return zonedDate(date, tz).toPlainDate().toLocaleString("en-GB", {
+      weekday: "long", day: "numeric", month: "long", year: "numeric",
+    });
+  } catch {
+    return date;
+  }
 }
 
-/** `2026-08-16` as `16 Aug`, for dense lists. */
+function shortCalendarDate(date: Temporal.PlainDate): string {
+  const month = date.toLocaleString("en-US", { month: "short" });
+  return `${date.day} ${month} ${String(date.year).padStart(4, "0")}`;
+}
+
+/** `2026-08-16` as `16 Aug 2026`, for dense lists. */
 export function shortDate(date: string, tz = config().editionTz): string {
-  const dt = DateTime.fromISO(date, { zone: tz });
-  return dt.isValid ? dt.toFormat("d LLL yyyy") : date;
+  try {
+    return shortCalendarDate(zonedDate(date, tz).toPlainDate());
+  } catch {
+    return date;
+  }
 }
 
 /**
@@ -74,12 +87,15 @@ export function shortDate(date: string, tz = config().editionTz): string {
  */
 export function relativeDay(date: string, today: string, tz = config().editionTz): string | null {
   if (date === today) return "Today";
-  const a = DateTime.fromISO(date, { zone: tz });
-  const b = DateTime.fromISO(today, { zone: tz });
-  if (!a.isValid || !b.isValid) return null;
-  const days = Math.round(b.diff(a, "days").days);
-  if (days === 1) return "Yesterday";
-  if (days > 1 && days < 7) return `${days} days ago`;
+  try {
+    const a = zonedDate(date, tz).toPlainDate();
+    const b = zonedDate(today, tz).toPlainDate();
+    const { days } = a.until(b);
+    if (days === 1) return "Yesterday";
+    if (days > 1 && days < 7) return `${days} days ago`;
+  } catch {
+    return null;
+  }
   return null;
 }
 
@@ -101,9 +117,13 @@ export function editionHeading(date: string, today: string): string {
  * page would sit there insisting it was posted three days ago forever.
  */
 export function submittedAt(story: StoryRow, tz = config().editionTz): string {
-  return DateTime.fromSeconds(story.created_at_i, { zone: tz }).toFormat(
-    "d LLL yyyy, HH:mm",
-  );
+  try {
+    const time = zonedInstant(story.created_at_i * 1000, tz);
+    const clock = time.toPlainTime().toString({ smallestUnit: "minute" });
+    return `${shortCalendarDate(time.toPlainDate())}, ${clock}`;
+  } catch {
+    return "Invalid DateTime";
+  }
 }
 
 /**

@@ -1,8 +1,6 @@
-import rehypeParse from "rehype-parse";
-import { unified } from "unified";
+import { fromHtml } from "hast-util-from-html";
 import { defaultSchema, sanitize, type Schema } from "hast-util-sanitize";
 import { toHtml } from "hast-util-to-html";
-import { visit } from "unist-util-visit";
 import type { Element, Root, RootContent } from "hast";
 
 /**
@@ -10,7 +8,7 @@ import type { Element, Root, RootContent } from "hast";
  *   - defuddle emits HTML5 (void elements unclosed, named entities)
  *   - HN comment HTML uses unclosed <p> and bare <i>, and is not a tree
  *
- * Parsing with rehype repairs the structure, sanitize drops anything an
+ * Parsing as HTML repairs the structure, sanitize drops anything an
  * e-reader cannot handle, and toHtml serialises back with self-closing tags
  * and numeric character references (named refs like &nbsp; are undefined in
  * XHTML without a DTD and will fail validation).
@@ -63,40 +61,36 @@ function isElement(node: RootContent): node is Element {
   return node.type === "element";
 }
 
-/** Rewrites relative hrefs/srcs to absolute so links work offline. */
-function absolutise(tree: Root, baseUrl?: string): void {
-  if (!baseUrl) return;
-  visit(tree, "element", (node: Element) => {
-    for (const attr of ["href", "src"] as const) {
-      const value = node.properties?.[attr];
-      if (typeof value !== "string") continue;
-      try {
-        node.properties![attr] = new URL(value, baseUrl).toString();
-      } catch {
-        delete node.properties![attr];
-      }
-    }
-  });
-}
-
 /**
  * defuddle converts MathJax/KaTeX to MathML carrying the original LaTeX in
  * data-latex. Full MathML is inconsistently supported across e-readers, so the
  * LaTeX source is rendered as inline code instead -- readable everywhere and
- * always valid XHTML.
+ * always valid XHTML. Resolve relative links in the remaining elements so
+ * they work offline.
  */
-function mathToCode(tree: Root): void {
-  visit(tree, "element", (node: Element, index, parent) => {
-    if (node.tagName !== "math" || !parent || index === undefined) return;
-    const latex = node.properties?.dataLatex;
-    const replacement: Element = {
-      type: "element",
-      tagName: "code",
-      properties: { className: ["math"] },
-      children: [{ type: "text", value: typeof latex === "string" ? latex : "" }],
-    };
-    parent.children[index] = replacement;
-  });
+function rewriteElements(parent: Root | Element, baseUrl?: string): void {
+  for (const node of parent.children) {
+    if (!isElement(node)) continue;
+    if (node.tagName === "math") {
+      const latex = node.properties.dataLatex;
+      node.tagName = "code";
+      node.properties = { className: ["math"] };
+      node.children = [{ type: "text", value: typeof latex === "string" ? latex : "" }];
+      continue;
+    }
+    if (baseUrl) {
+      for (const attr of ["href", "src"] as const) {
+        const value = node.properties[attr];
+        if (typeof value !== "string") continue;
+        try {
+          node.properties[attr] = new URL(value, baseUrl).toString();
+        } catch {
+          delete node.properties[attr];
+        }
+      }
+    }
+    rewriteElements(node, baseUrl);
+  }
 }
 
 /** Drops paragraphs and divs that contain nothing but whitespace. */
@@ -126,12 +120,9 @@ export interface XhtmlOptions {
 export function toXhtmlFragment(html: string, opts: XhtmlOptions = {}): string {
   if (!html || !html.trim()) return "";
 
-  const tree = unified()
-    .use(rehypeParse, { fragment: true })
-    .parse(html) as Root;
+  const tree = fromHtml(html, { fragment: true });
 
-  mathToCode(tree);
-  absolutise(tree, opts.baseUrl);
+  rewriteElements(tree, opts.baseUrl);
 
   const clean = sanitize(tree, EPUB_SANITIZE_SCHEMA) as Root;
   dropEmpty(clean);

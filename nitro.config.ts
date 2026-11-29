@@ -7,6 +7,7 @@ import { DEFAULTS } from "./src/defaults.ts";
 export default defineConfig({
   preset: "bun",
   compatibilityDate: "2026-08-17",
+  minify: true,
 
   // Packages left out of the bundle by the plugin in vite.config.ts (read the
   // comment there for why each one has to be). Listing them here is what makes

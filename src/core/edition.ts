@@ -1,11 +1,11 @@
 import { unlink } from "node:fs/promises";
-import { DateTime } from "luxon";
 import { storyEpubPath } from "~/build/artifacts";
 import { config } from "~/config";
 import { getDb, tx } from "~/db/client";
 import { log } from "~/log";
 import { indexStory, unindexStory } from "~/search/indexer";
 import { searchTopStories } from "./algolia";
+import { zonedDate, zonedInstant } from "./time";
 
 export interface DayWindow {
   date: string;
@@ -14,19 +14,23 @@ export interface DayWindow {
 }
 
 /**
- * Calendar-day window in the edition timezone. luxon handles DST, so on the
+ * Calendar-day window in the edition timezone. Temporal handles DST, so on the
  * spring-forward day this window is 23h and on fall-back 25h -- which is the
  * correct definition of "stories posted that day" for a reader in that zone.
  */
 export function dayWindow(date: string, tz = config().editionTz): DayWindow {
-  const start = DateTime.fromISO(date, { zone: tz }).startOf("day");
-  if (!start.isValid) throw new Error(`invalid edition date: ${date}`);
-  const end = start.plus({ days: 1 });
-  return {
-    date: start.toFormat("yyyy-MM-dd"),
-    startUnix: Math.floor(start.toSeconds()),
-    endUnix: Math.floor(end.toSeconds()),
-  };
+  try {
+    const start = zonedDate(date, tz);
+    const day = start.toPlainDate();
+    const end = day.add({ days: 1 }).toZonedDateTime(start.timeZoneId);
+    return {
+      date: day.toString(),
+      startUnix: Math.floor(start.epochMilliseconds / 1000),
+      endUnix: Math.floor(end.epochMilliseconds / 1000),
+    };
+  } catch (cause) {
+    throw new Error(`invalid edition date: ${date}`, { cause });
+  }
 }
 
 /** Unix seconds at which the initial edition becomes eligible to publish. */
@@ -40,13 +44,19 @@ export function closesAt(date: string, tz = config().editionTz): number {
 }
 
 export function today(tz = config().editionTz): string {
-  return DateTime.now().setZone(tz).toFormat("yyyy-MM-dd");
+  try {
+    return zonedInstant(Date.now(), tz).toPlainDate().toString();
+  } catch {
+    return "Invalid DateTime";
+  }
 }
 
 export function shiftDate(date: string, days: number, tz = config().editionTz) {
-  return DateTime.fromISO(date, { zone: tz })
-    .plus({ days })
-    .toFormat("yyyy-MM-dd");
+  try {
+    return zonedDate(date, tz).add({ days }).toPlainDate().toString();
+  } catch {
+    return "Invalid DateTime";
+  }
 }
 
 /** The previous calendar date in the edition timezone. */

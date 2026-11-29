@@ -1,4 +1,4 @@
-import pLimit from "p-limit";
+import { limitConcurrency } from "~/core/concurrency";
 import robotsParser from "robots-parser";
 import { config, userAgent } from "~/config";
 
@@ -23,9 +23,9 @@ export class FetchFailure extends Error {
 const HTML_TYPES = ["text/html", "application/xhtml+xml"];
 const MAX_REDIRECTS = 5;
 
-let limiter: ReturnType<typeof pLimit> | undefined;
+let limiter: ReturnType<typeof limitConcurrency> | undefined;
 function limit() {
-  return (limiter ??= pLimit(config().fetchConcurrency));
+  return (limiter ??= limitConcurrency(config().fetchConcurrency));
 }
 
 /** Per-host serialisation: each host waits out perDomainDelayMs between hits. */

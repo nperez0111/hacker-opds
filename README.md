@@ -133,7 +133,7 @@ push to `main`, signed with cosign and carrying build provenance attestations.
 
 ### From source
 
-Requires [Bun](https://bun.sh) 1.3.14 (see `.bun-version`).
+Requires [Bun](https://bun.sh) 1.4.5 (see `.bun-version`).
 
 ```bash
 bun install
@@ -260,7 +260,7 @@ it is the difference between a site owner emailing you and blocking you.
 |---|---|---|
 | `PORT` | `3000` | |
 | `TZ` | *(system)* | Cron schedules use process local time |
-| `LOG_LEVEL` | `info` | pino level |
+| `LOG_LEVEL` | `info` | Log level: `trace`, `debug`, `info`, `warn`, `error`, `fatal`, or `silent` |
 | `LOG_PRETTY` | `false` | NDJSON off, human-readable on |
 | `GIT_SHA` | *(empty)* | Surfaced by `/healthz` |
 
@@ -305,10 +305,10 @@ bun run probe http://localhost:3000 --deep
 
 ### In a container
 
-The image carries `.output` and nothing else — no source tree, no
-`node_modules` — so `bun run ingest` has nothing to run there. `bun run build`
-bundles the three maintenance scripts into the output instead, and they are
-exec'd by path with exactly the arguments documented above:
+The shell-free image carries Bun, its runtime libraries, and Nitro's `.output`
+with the few dependencies needed at runtime. `bun run build` bundles the three
+maintenance scripts into that output; run them by path with the arguments
+documented above:
 
 ```bash
 docker exec hacker-opds bun run /app/.output/server/scripts/ingest.mjs 2026-08-16
@@ -410,7 +410,7 @@ either way.
 Bun · [Nitro](https://nitro.build) 3 · [h3](https://h3.dev) v2 ·
 [mono-jsx](https://github.com/ije/mono-jsx) · `bun:sqlite` ·
 [defuddle](https://github.com/kepano/defuddle) · linkedom · JSZip ·
-[@resvg/resvg-js](https://github.com/yisibl/resvg-js) · luxon · pino
+[@resvg/resvg-js](https://github.com/yisibl/resvg-js) · Temporal
 
 Fonts are [Charis SIL](https://software.sil.org/charis/),
 [Literata](https://github.com/googlefonts/literata) and

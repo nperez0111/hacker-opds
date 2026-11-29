@@ -16,7 +16,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { mockEvent, type H3Event } from "nitro/h3";
-import { XMLParser, XMLValidator } from "fast-xml-parser";
+import { parseXml as expectWellFormed } from "./helpers/xml";
 
 import { resetConfig, setConfigForTests } from "~/config";
 import { DEFAULTS } from "~/defaults";
@@ -901,15 +901,6 @@ describe("service worker and /search", () => {
 /* OPDS: the description document                                             */
 /* -------------------------------------------------------------------------- */
 
-const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_" });
-
-function expectWellFormed(xml: string, label: string): void {
-  const result = XMLValidator.validate(xml);
-  if (result !== true) {
-    throw new Error(`${label} is not well-formed: ${JSON.stringify(result.err)}\n${xml}`);
-  }
-}
-
 describe("openSearchDescription", () => {
   const xml = openSearchDescription("https://hn.example.com");
 
@@ -919,18 +910,18 @@ describe("openSearchDescription", () => {
   });
 
   test("declares a template that a reader can substitute into", () => {
-    const doc = parser.parse(xml) as {
-      OpenSearchDescription: { Url: { "@_template": string; "@_type": string } };
+    const doc = expectWellFormed(xml) as {
+      OpenSearchDescription: { Url: { "@template": string; "@type": string } };
     };
     const url = doc.OpenSearchDescription.Url;
-    expect(url["@_template"]).toBe(
+    expect(url["@template"]).toBe(
       `https://hn.example.com${OPENSEARCH_RESULTS_PATH}?q={searchTerms}`,
     );
-    expect(url["@_type"]).toBe(ACQUISITION_TYPE);
+    expect(url["@type"]).toBe(ACQUISITION_TYPE);
   });
 
   test("keeps ShortName inside the 16 characters OpenSearch allows", () => {
-    const doc = parser.parse(xml) as {
+    const doc = expectWellFormed(xml) as {
       OpenSearchDescription: { ShortName: string };
     };
     expect(doc.OpenSearchDescription.ShortName.length).toBeLessThanOrEqual(16);

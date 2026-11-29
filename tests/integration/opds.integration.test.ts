@@ -16,7 +16,7 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { XMLValidator } from "fast-xml-parser";
+import { parseXml } from "../helpers/xml";
 import { join } from "node:path";
 
 import { startServer, withServer, type ServerHandle } from "../../scripts/serve-test.ts";
@@ -25,7 +25,7 @@ import { probe } from "../../scripts/opds-probe.ts";
 const RUN = process.env.RUN_INTEGRATION === "1";
 
 const PROJECT_ROOT = join(import.meta.dir, "..", "..");
-const DB_PATH = join(PROJECT_ROOT, ".data", "hacker-opds.sqlite");
+const DB_PATH = join(process.env.DATA_DIR || join(PROJECT_ROOT, ".data"), "hacker-opds.sqlite");
 
 const NAVIGATION_TYPE = "application/atom+xml;profile=opds-catalog;kind=navigation";
 const ACQUISITION_TYPE = "application/atom+xml;profile=opds-catalog;kind=acquisition";
@@ -94,7 +94,7 @@ describe("OPDS catalogue over HTTP", () => {
       expect(profileOf(response.headers.get("content-type"))).toBe(NAVIGATION_TYPE);
 
       const xml = await response.text();
-      expect(XMLValidator.validate(xml)).toBe(true);
+      parseXml(xml);
       expect(xml).toContain("<feed");
       expect(xml).toContain("<id>urn:hacker-opds:root</id>");
     },
@@ -108,7 +108,7 @@ describe("OPDS catalogue over HTTP", () => {
 
       expect(response.status).toBe(200);
       expect(profileOf(response.headers.get("content-type"))).toBe(ACQUISITION_TYPE);
-      expect(XMLValidator.validate(await response.text())).toBe(true);
+      parseXml(await response.text());
     },
     30_000,
   );

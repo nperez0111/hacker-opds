@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { XMLValidator } from "fast-xml-parser";
+import { parseXml as expectWellFormed } from "./helpers/xml";
 
 import {
   authorLink,
@@ -23,13 +23,6 @@ import type { CommentRow } from "~/core/comments";
 import type { ArticleRecord } from "~/core/extract";
 
 const T0 = 1755302400; // 2025-08-16T00:00:00Z, story post time
-
-function expectWellFormed(xml: string) {
-  const r = XMLValidator.validate(xml, { allowBooleanAttributes: false });
-  if (r !== true) {
-    throw new Error(`not well-formed: ${r.err.msg} (line ${r.err.line})\n${xml.slice(0, 400)}`);
-  }
-}
 
 function story(over: Partial<StoryRow> = {}): StoryRow {
   return {

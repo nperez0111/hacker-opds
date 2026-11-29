@@ -3,7 +3,7 @@
  *
  * A feed that does not parse is worthless, and "worthless" here is silent - a
  * reader shows an empty subscription rather than an error anyone sees. So the
- * assertions below parse the generated XML with fast-xml-parser and interrogate
+ * assertions below parse the generated XML with Bun.XML and interrogate
  * the resulting tree, rather than matching substrings that would still pass
  * against a document with an unclosed tag in it.
  *
@@ -15,7 +15,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { HTTPError, mockEvent, type H3Event } from "nitro/h3";
-import { XMLParser, XMLValidator } from "fast-xml-parser";
+import { parseXml } from "./helpers/xml";
 
 import { resetConfig, setConfigForTests } from "~/config";
 import { DEFAULTS } from "~/defaults";
@@ -49,24 +49,17 @@ const BASE = 1_755_302_400; // 2025-08-16T00:00:00Z, i.e. 02:00 in Amsterdam
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
-function expectWellFormed(xml: string, label = "feed"): void {
-  const result = XMLValidator.validate(xml);
-  if (result !== true) {
-    throw new Error(`${label} is not well-formed: ${JSON.stringify(result.err)}`);
-  }
-}
-
 interface ParsedItem {
   title?: string;
   link?: string;
-  guid?: { "#text": string; "@_isPermaLink": string };
+  guid?: { "#text": string; "@isPermaLink": string };
   pubDate?: string;
   description?: string;
   "content:encoded"?: string;
   "dc:creator"?: string;
   category?: string | string[];
   comments?: string;
-  enclosure?: { "@_url": string; "@_length": string; "@_type": string };
+  enclosure?: { "@url": string; "@length": string; "@type": string };
 }
 
 interface ParsedChannel {
@@ -76,33 +69,20 @@ interface ParsedChannel {
   language: string;
   lastBuildDate: string;
   generator: string;
-  "atom:link": { "@_rel": string; "@_type": string; "@_href": string };
+  "atom:link": { "@rel": string; "@type": string; "@href": string };
   item?: ParsedItem | ParsedItem[];
 }
 
-/**
- * Parse, after checking well-formedness.
- *
- * `isArray` pins `item` and `category` to arrays: fast-xml-parser collapses a
- * single occurrence to a scalar otherwise, which would make every assertion
- * below depend on how many stories the fixture happened to have.
- */
 function parseFeed(xml: string, label = "feed"): ParsedChannel {
-  expectWellFormed(xml, label);
-  const parser = new XMLParser({
-    ignoreAttributes: false,
-    isArray: (name, jpath) =>
-      jpath === "rss.channel.item" || jpath === "rss.channel.item.category",
-  });
-  const doc = parser.parse(xml) as {
-    rss: { channel: ParsedChannel; "@_version": string };
+  const doc = parseXml(xml, label) as {
+    rss: { channel: ParsedChannel; "@version": string };
   };
-  expect(doc.rss["@_version"]).toBe("2.0");
+  expect(doc.rss["@version"]).toBe("2.0");
   return doc.rss.channel;
 }
 
 function items(channel: ParsedChannel): ParsedItem[] {
-  return (channel.item ?? []) as ParsedItem[];
+  return [channel.item ?? []].flat();
 }
 
 function story(over: Partial<StoryRow> = {}): StoryRow {
@@ -243,9 +223,9 @@ describe("renderRss", () => {
 
   test("carries a self link, so a passed-around feed knows where to poll", () => {
     const parsed = parseFeed(renderRss(channel()));
-    expect(parsed["atom:link"]["@_rel"]).toBe("self");
-    expect(parsed["atom:link"]["@_type"]).toBe("application/rss+xml");
-    expect(parsed["atom:link"]["@_href"]).toBe("https://hn.example.com/rss");
+    expect(parsed["atom:link"]["@rel"]).toBe("self");
+    expect(parsed["atom:link"]["@type"]).toBe("application/rss+xml");
+    expect(parsed["atom:link"]["@href"]).toBe("https://hn.example.com/rss");
   });
 
   test("marks the guid as not a permalink, because it is a urn", () => {
@@ -266,7 +246,7 @@ describe("renderRss", () => {
     const item = items(parsed)[0]!;
     expect(item.guid!["#text"]).toBe("urn:hn:story:1");
     // Left at its default of true a reader may fetch the guid as a URL.
-    expect(item.guid!["@_isPermaLink"]).toBe("false");
+    expect(item.guid!["@isPermaLink"]).toBe("false");
   });
 
   test("escapes metacharacters in titles rather than emitting markup", () => {
@@ -360,8 +340,8 @@ describe("renderRss", () => {
     const enclosure = items(parsed)[0]!.enclosure!;
     // A string on the wire, but it has to be a number in it: a reader parses
     // this to size the download.
-    expect(enclosure["@_length"]).toBe("4096");
-    expect(enclosure["@_type"]).toBe("application/epub+zip");
+    expect(enclosure["@length"]).toBe("4096");
+    expect(enclosure["@type"]).toBe("application/epub+zip");
   });
 
   test("an empty channel is still a valid feed", () => {
@@ -623,8 +603,8 @@ describe("latestChannel", () => {
 
     const urls = [
       parsed.link,
-      parsed["atom:link"]["@_href"],
-      ...items(parsed).flatMap((i) => [i.link!, i.enclosure?.["@_url"]]),
+      parsed["atom:link"]["@href"],
+      ...items(parsed).flatMap((i) => [i.link!, i.enclosure?.["@url"]]),
     ].filter((u): u is string => typeof u === "string");
 
     expect(urls.length).toBeGreaterThan(3);
@@ -647,7 +627,7 @@ describe("editionChannel", () => {
       "edition",
     );
     expect(items(parsed).map((i) => i.title)).toEqual(["Newer"]);
-    expect(parsed["atom:link"]["@_href"]).toBe(
+    expect(parsed["atom:link"]["@href"]).toBe(
       "https://hn.example.com/rss/archive/2026-08-16",
     );
     expect(parsed.link).toBe("https://hn.example.com/archive/2026-08-16");
@@ -681,7 +661,7 @@ describe("GET /rss", () => {
 
     const res = await call(rssRoute, event("/rss", { headers: { host: "192.168.1.50:3000" } }));
     const parsed = parseFeed(await res.text(), "lan feed");
-    expect(parsed["atom:link"]["@_href"]).toBe("http://192.168.1.50:3000/rss");
+    expect(parsed["atom:link"]["@href"]).toBe("http://192.168.1.50:3000/rss");
     expect(items(parsed)[0]!.link).toBe("http://192.168.1.50:3000/story/1");
   });
 
@@ -691,7 +671,7 @@ describe("GET /rss", () => {
     seedStory({ id: 1 });
 
     const res = await call(rssRoute, event("/rss", { headers: { host: "192.168.1.50:3000" } }));
-    expect(parseFeed(await res.text(), "configured feed")["atom:link"]["@_href"]).toBe(
+    expect(parseFeed(await res.text(), "configured feed")["atom:link"]["@href"]).toBe(
       "https://hn.example.com/rss",
     );
   });

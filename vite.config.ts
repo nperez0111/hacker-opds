@@ -56,6 +56,9 @@ function externalRuntimeDeps(): Plugin {
 
 export default defineConfig({
   plugins: [externalRuntimeDeps(), nitro()],
+  // Nitro reserves Vite's client asset directory. Keep our /assets handlers
+  // available for stylesheets, fonts, and the service worker in production.
+  build: { assetsDir: "_vite" },
   resolve: {
     alias: {
       "~": fileURLToPath(new URL("./src", import.meta.url)),

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { XMLValidator } from "fast-xml-parser";
+import { parseXml } from "./helpers/xml";
 import {
   defuddleHtml,
   failedArticle,
@@ -11,10 +11,7 @@ import type { StoryRow } from "~/core/edition";
 
 function expectWellFormed(fragment: string) {
   const doc = `<?xml version="1.0" encoding="UTF-8"?><root>${fragment}</root>`;
-  const result = XMLValidator.validate(doc);
-  if (result !== true) {
-    throw new Error(`not well-formed: ${result.err.msg}\n${fragment.slice(0, 400)}`);
-  }
+  parseXml(doc, "XHTML fragment");
 }
 
 function page(body: string, head = ""): string {

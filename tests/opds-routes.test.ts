@@ -25,7 +25,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { HTTPError, mockEvent, type H3Event } from "nitro/h3";
-import { XMLValidator } from "fast-xml-parser";
+import { parseXml as expectWellFormed } from "./helpers/xml";
 
 import { resetConfig, setConfigForTests } from "~/config";
 import { getDb, resetDbForTests } from "~/db/client";
@@ -117,13 +117,6 @@ async function revalidate(
     event(path, { ...opts, headers: { "if-none-match": etag } }),
   );
   return { first, second, etag };
-}
-
-function expectWellFormed(xml: string, label: string): void {
-  const result = XMLValidator.validate(xml);
-  if (result !== true) {
-    throw new Error(`${label} is not well-formed: ${JSON.stringify(result.err)}`);
-  }
 }
 
 beforeEach(() => {

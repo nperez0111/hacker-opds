@@ -28,7 +28,7 @@
  * archive clock is pinned rather than read (see `editionClock`).
  */
 
-import pLimit from "p-limit";
+import { limitConcurrency } from "~/core/concurrency";
 
 import { config } from "~/config";
 import { getEditionStories, shiftDate, today, type StoryRow } from "~/core/edition";
@@ -167,7 +167,7 @@ export async function composeEditionEpub(
 
   // Concurrency matches the article fetcher's, because on a cold edition that
   // is what this is waiting on; when everything is cached it is irrelevant.
-  const limit = pLimit(cfg.fetchConcurrency);
+  const limit = limitConcurrency(cfg.fetchConcurrency);
   const chapters = await Promise.all(
     stories.map((story, index) => limit(() => chapter(story, index, maxWaitMs))),
   );

@@ -31,7 +31,7 @@ const WINTER = 1_736_983_800;
 /**
  * Runs `fn` with the process timezone set somewhere the edition zone is not.
  *
- * Luxon resolves the system zone per call, so this really does change what a
+ * Bun resolves the system zone per call, so this really does change what a
  * zone-less format would produce. Kiritimati is UTC+14: no other zone shares
  * its offset, and it is a full day ahead of Amsterdam for part of every day.
  */

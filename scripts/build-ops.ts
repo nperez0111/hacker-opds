@@ -3,9 +3,8 @@
  * Bundles the operational scripts into the Nitro output, so a deployed
  * container has something to exec.
  *
- * The runtime image carries `.output` and nothing else - no source tree, no
- * node_modules, no tsconfig.json - which is most of why it is 115MB rather
- * than 220MB. The scripts in this directory import through the `~/` alias and
+ * The runtime image carries `.output` without the source tree, project
+ * node_modules or tsconfig.json. The scripts here import through the `~/` alias and
  * would need all three to run from source, so instead each one is bundled here
  * into a single self-contained file that lands inside `.output` and rides along
  * with the COPY the Dockerfile already does.

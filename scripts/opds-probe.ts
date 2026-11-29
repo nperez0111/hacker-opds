@@ -27,8 +27,6 @@
  *
  * Exit code is 0 when no errors were found and 1 otherwise, so it works in CI.
  */
-import { XMLParser, XMLValidator } from "fast-xml-parser";
-
 export const NAVIGATION_KIND = "navigation";
 export const ACQUISITION_KIND = "acquisition";
 export const EPUB_TYPE = "application/epub+zip";
@@ -148,32 +146,14 @@ export interface ProbeOptions {
 /* parsing helpers                                                            */
 /* -------------------------------------------------------------------------- */
 
-const parser = new XMLParser({
-  ignoreAttributes: false,
-  attributeNamePrefix: "@_",
-  // Keep everything a string. Otherwise a feed whose entry title happens to be
-  // numeric (dates in the archive feed are close enough to trip this) comes
-  // back as a number and downstream string checks silently misbehave.
-  parseTagValue: false,
-  parseAttributeValue: false,
-  trimValues: true,
-  isArray: (name) => name === "link" || name === "entry",
-});
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** Elements carrying attributes parse to objects, so unwrap the text node. */
 function textOf(value: unknown): string | undefined {
-  if (typeof value === "string") return value;
-  if (typeof value === "number") return String(value);
-  if (isRecord(value)) {
-    const text = value["#text"];
-    if (typeof text === "string") return text;
-    if (typeof text === "number") return String(text);
-  }
-  return undefined;
+  const text = isRecord(value) ? value["#text"] : value;
+  return typeof text === "string" ? text.trim() : undefined;
 }
 
 function asArray(value: unknown): unknown[] {
@@ -207,23 +187,23 @@ function parseLinks(raw: unknown): ParsedLink[] {
   const links: ParsedLink[] = [];
   for (const item of asArray(raw)) {
     if (!isRecord(item)) continue;
-    const rel = item["@_rel"];
-    const href = item["@_href"];
+    const rel = item["@rel"];
+    const href = item["@href"];
     if (typeof href !== "string") continue;
-    const type = item["@_type"];
-    const title = item["@_title"];
+    const type = item["@type"];
+    const title = item["@title"];
     links.push({
-      rel: typeof rel === "string" ? rel : "",
-      href,
-      type: typeof type === "string" ? type : undefined,
-      title: typeof title === "string" ? title : undefined,
+      rel: typeof rel === "string" ? rel.trim() : "",
+      href: href.trim(),
+      type: typeof type === "string" ? type.trim() : undefined,
+      title: typeof title === "string" ? title.trim() : undefined,
     });
   }
   return links;
 }
 
 export function parseFeedXml(xml: string): ParsedFeed | null {
-  const doc: unknown = parser.parse(xml);
+  const doc: unknown = Bun.XML.parse(xml);
   if (!isRecord(doc)) return null;
   const feed = doc.feed;
   if (!isRecord(feed)) return null;
@@ -413,19 +393,19 @@ export async function probe(options: ProbeOptions): Promise<ProbeReport> {
     const rawContentType = response.headers.get("content-type");
     const body = await response.text();
 
-    /* --- well-formedness ------------------------------------------------- */
-    const valid = XMLValidator.validate(body);
-    if (valid !== true) {
+    let feed: ParsedFeed | null;
+    try {
+      feed = parseFeedXml(body);
+    } catch (error) {
       add({
         severity: "error",
         category: "xml",
         feed: normalised,
-        message: `not well-formed XML: ${valid.err.msg} (line ${valid.err.line}, col ${valid.err.col})`,
+        message: `not well-formed XML: ${error instanceof Error ? error.message : String(error)}`,
       });
       continue;
     }
 
-    const feed = parseFeedXml(body);
     if (feed === null) {
       add({
         severity: "error",

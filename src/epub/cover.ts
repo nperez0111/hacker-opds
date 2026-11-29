@@ -56,7 +56,6 @@
  */
 import { Resvg } from "@resvg/resvg-js";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { DateTime } from "luxon";
 
 import { coalesce } from "~/build/queue";
 import { blobPath, ensureDirs } from "~/db/client";
@@ -480,12 +479,19 @@ export function editionCoverSvg(date: string, storyCount: number): string {
   const bold = loadFace(BOLD_FACE).metrics;
   const regular = loadFace(REGULAR_FACE).metrics;
 
-  const dt = DateTime.fromISO(date, { zone: "UTC" });
   // Names come from a table rather than from Intl: a locale-dependent month
   // name would make the bytes differ between hosts.
-  const weekday = dt.isValid ? (WEEKDAYS[dt.weekday - 1] as string) : "";
-  const dayMonth = dt.isValid ? `${dt.day} ${MONTHS[dt.month - 1] as string}` : date;
-  const year = dt.isValid ? String(dt.year) : "";
+  let weekday = "";
+  let dayMonth = date;
+  let year = "";
+  try {
+    const day = Temporal.PlainDate.from(date);
+    weekday = WEEKDAYS[day.dayOfWeek - 1]!;
+    dayMonth = `${day.day} ${MONTHS[day.month - 1]}`;
+    year = String(day.year);
+  } catch {
+    // Use the supplied label when it isn't a calendar date.
+  }
 
   const centre = COVER_WIDTH / 2;
   const headline = fitText(dayMonth, bold, {

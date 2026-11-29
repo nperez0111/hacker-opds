@@ -27,7 +27,7 @@
  * pick up a template change, say) reuses the earlier download instead of
  * hitting the origin again.
  */
-import pLimit from "p-limit";
+import { limitConcurrency } from "~/core/concurrency";
 import type { ResvgRenderOptions } from "@resvg/resvg-js";
 
 import { config, userAgent } from "~/config";
@@ -204,7 +204,7 @@ export async function embedImages(xhtml: string, storyId?: number): Promise<Embe
 
   const cfg = config();
   const variant = assetVariant();
-  const limit = pLimit(cfg.fetchConcurrency);
+  const limit = limitConcurrency(cfg.fetchConcurrency);
   const prepared = new Map<string, AssetBytes>();
   let failed = 0;
   let cached = 0;
