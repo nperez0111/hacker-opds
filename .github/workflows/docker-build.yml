@@ -46,16 +46,26 @@ jobs:
           bun-version-file: .bun-version
 
       - run: bun install --frozen-lockfile
-      - run: bunx playwright-core install --with-deps --only-shell chromium
-
       - name: Typecheck
         run: bun run typecheck
+
+      # Exercise the production browser image instead of launching Chromium
+      # directly on a runner that restricts unprivileged user namespaces.
+      - name: Start isolated browser for fixture replay
+        run: |
+          docker build -f Dockerfile.browser -t browser-test .
+          docker run -d --init --name browser-test -p 127.0.0.1:3000:3000 browser-test \
+            node node_modules/playwright-core/cli.js run-server --host 0.0.0.0 \
+            --port 3000 --allowed-hosts 127.0.0.1:3000 --max-clients 1
+          curl -fsS --retry 10 --retry-connrefused --retry-all-errors --retry-delay 1 http://127.0.0.1:3000/
 
       # The suite makes no network requests: HTTP responses are replayed from
       # tests/fixtures and the cache throws on a miss, so a test that grows a
       # live fetch fails here rather than passing until GitHub's egress or the
       # upstream site has a bad day.
       - name: Test
+        env:
+          PLAYWRIGHT_WS_ENDPOINT: ws://127.0.0.1:3000/
         run: bun test
 
   build-and-push-image:
