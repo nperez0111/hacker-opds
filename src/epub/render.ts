@@ -89,6 +89,7 @@ const ERROR_TEXT: Record<string, string> = {
   http_404: "The page was not found.",
   timeout: "The server did not respond in time.",
   network_error: "The page could not be reached.",
+  interactive: "This page needs an interactive browser. There’s little text to read on its own.",
   too_large: "The page exceeded the size limit for extraction.",
   too_many_redirects: "The page redirected too many times.",
   unsupported_content_type: "The link does not point at an HTML page (it may be a PDF, video or archive).",
@@ -220,6 +221,12 @@ function articleParts(story: StoryRow, article: ArticleRecord | null): ArticlePa
 
   if (!article || article.state === "failed" || !article.xhtml.trim()) {
     const code = article?.error_code ?? "extraction_empty";
+    if (code === "interactive" && story.url) {
+      return { title, body: `<section epub:type="bodymatter">${heading}<div class="stub">` +
+        `<p class="reason">Interactive page</p><p>${articleErrorText(code)}</p>` +
+        `<p><a href="${xmlEscape(story.url)}">Open original</a></p>` +
+        `<p>The Hacker News discussion follows.</p></div></section>` };
+    }
     const why = articleErrorText(code);
     const target = story.url
       ? `<p>Source: <a href="${xmlEscape(story.url)}">${xmlEscape(story.url)}</a></p>`

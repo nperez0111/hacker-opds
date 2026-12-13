@@ -15,8 +15,8 @@
  *  - No position: fixed. A permanently pinned bar forces a repaint of the whole
  *    panel on every scroll step, which is the single most expensive thing you
  *    can do. There is one deliberate exception, documented where it happens:
- *    comment headers are position: sticky so the collapse toggle for the
- *    comment you are inside stays reachable. It costs a repaint only while a
+ *    the discussion toolbar is sticky so thread jumps stay reachable.
+ *    It costs a repaint only while a
  *    header is actually pinned, and a browser without sticky lays it out
  *    statically, which loses nothing but the convenience.
  *  - Hairlines are avoided. A 1px rule at greyscale renders as an intermittent
@@ -30,6 +30,7 @@
 
 import { SETTINGS_CSS } from "~/web/settings";
 import { TYPE_CSS } from "~/web/type";
+import { BROWSE_CSS } from "~/web/browse";
 
 export const SITE_CSS = `@charset "utf-8";
 
@@ -1008,34 +1009,8 @@ summary {
 /* ------------------------------------------------------------------ */
 
 /*
- * A floating control that walks the reader through the discussion, one
- * top-level thread per tap, in either direction.
- *
- * This is the only position: fixed in the stylesheet, and the rest of this file
- * spends a paragraph at the top explaining why there are none. The ban is real
- * and it is not repealed here - it is scoped. A pinned layer forces a repaint
- * of the region under it on every scroll step, which on a panel with a
- * hundreds-of-milliseconds refresh is the most expensive thing the page can do.
- * On any other display it is free. The control is shown on the slow panels
- * anyway, at the reader's request: the walk it offers is exactly what a long
- * discussion wants on an e-ink reader, where the scrollbar is weakest, and the
- * repaint cost is paid a step at a time, on content the reader has chosen to
- * look at. The cost is accepted, not hidden.
- *
- * The gate is the script, not the panel. [data-thread-jump-ready] is set only
- * once something is able to act on a tap, so a browser that cannot run the
- * page script sees no pinned layer no matter how fast its display is. No
- * media query rations the rest, because none can name the device being asked
- * about: an e-ink reader running a mainstream Android browser reports
- * update: fast because the browser does not know what panel it is attached
- * to, so a query on update would have shown it the control whether it could
- * afford one or not - and withheld it from exactly the reader who asked for
- * it. Everything else - screen width, pixel ratio, monochrome - is a proxy
- * that guesses.
- *
- * With no stylesheet at all the button is a plain, statically positioned button
- * at the foot of the discussion - the base rule is the hiding one, so losing
- * the sheet loses the hiding, not the control.
+ * The toolbar sticks only within the discussion. Nothing covers article text,
+ * and older browsers without sticky positioning get an ordinary row of links.
  */
 [data-thread-jump] {
   display: none;
@@ -1057,17 +1032,13 @@ html[data-thread-jump-ready] [data-thread-jump] {
    * undoes the tap before it.
    */
   gap: 0.5rem;
-  position: fixed;
-  right: 0.9rem;
-  /*
-   * Clear of the browser's own bottom chrome, which on iOS Safari is an
-   * overlay that appears on scroll-up and would otherwise sit on top of this.
-   */
-  bottom: 1.5rem;
-  /*
-   * Above the pinned header stack, which tops out at 6. A thread boundary is
-   * exactly where a pinned ancestor is sliding out, so these do overlap.
-   */
+  position: sticky;
+  top: 0;
+  align-items: center;
+  font: 600 .78rem/1.2 var(--ui);
+  border-block: 2px solid var(--fg);
+  padding-block: 4px;
+  background: var(--bg);
   z-index: 7;
 }
 
@@ -1200,7 +1171,8 @@ html[data-sw="ready"] p.offline-note[data-offline-ui] {
     display: none;
   }
 }
-${SETTINGS_CSS}`;
+${SETTINGS_CSS}
+${BROWSE_CSS}`.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\n\s+/g, "\n");
 
 /** Path the pages link to. The query string carries the content hash. */
 export const SITE_CSS_PATH = "/assets/site.css";

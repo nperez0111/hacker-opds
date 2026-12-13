@@ -9,10 +9,10 @@
  * into a single self-contained file that lands inside `.output` and rides along
  * with the COPY the Dockerfile already does.
  *
- * Where the output goes is load-bearing. Two packages are deliberately left out
+ * Where the output goes is load-bearing. Some packages are deliberately left out
  * of the server bundle (read the comment in vite.config.ts for why each one has
  * to be) and Nitro traces them, plus what they require, into
- * `.output/server/node_modules`. These bundles externalise the same two, so
+ * `.output/server/node_modules`. These bundles externalise the same packages, so
  * they have to be somewhere that resolves to that directory. Node and Bun walk
  * up from the importing file, so `.output/scripts/ingest.mjs` would look in
  * `.output/scripts/node_modules`, `.output/node_modules` and `/app/node_modules`
@@ -37,7 +37,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = join(root, ".output", "server", "scripts");
 
 /** Kept in step with RUNTIME_EXTERNALS in vite.config.ts. */
-const RUNTIME_EXTERNALS = ["@resvg/resvg-js", "turndown"];
+const RUNTIME_EXTERNALS = ["@resvg/resvg-js", "turndown", "playwright-core"];
 
 const ENTRIES = ["ingest", "reset", "reindex"];
 

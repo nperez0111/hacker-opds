@@ -35,6 +35,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setBrowserReplayForTests } from "~/core/fetcher";
 
 /** Root of the committed fixture tree; `bodyFile` paths are relative to this. */
 export const FIXTURE_ROOT = join(import.meta.dir, "..", "fixtures");
@@ -179,6 +180,16 @@ export interface HttpCacheHandle {
  */
 export function installHttpCache(): HttpCacheHandle {
   const previous = globalThis.fetch;
+  setBrowserReplayForTests(async route => {
+    const req = route.request();
+    if (!req.isNavigationRequest() || req.frame().parentFrame()) return route.abort();
+    try {
+      const res = await fetch(req.url(), { redirect: "manual" });
+      await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: Buffer.from(await res.arrayBuffer()) });
+    } catch {
+      await route.abort();
+    }
+  });
   const calls: string[] = [];
   const hits: string[] = [];
   const recorded: string[] = [];
@@ -217,6 +228,7 @@ export function installHttpCache(): HttpCacheHandle {
   return {
     restore() {
       globalThis.fetch = previous;
+      setBrowserReplayForTests(undefined);
     },
     calls,
     hits,

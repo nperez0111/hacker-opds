@@ -274,6 +274,10 @@ function faceUrls(face: FontFaceFiles): FaceUrls {
   return FACE_URLS.get(face.id) as FaceUrls;
 }
 
+export function readingFace(font: FontId, weight: 400 | 700) {
+  return FACE_URLS.get(`${font}-${weight}`)?.woff2;
+}
+
 /* ------------------------------------------------------------------ */
 /* the stylesheet                                                      */
 /* ------------------------------------------------------------------ */

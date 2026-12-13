@@ -1,5 +1,5 @@
 import { defineHandler } from "nitro/h3";
-import { listEditions, today } from "~/core/edition";
+import { archiveIndex, today } from "~/core/edition";
 import { Shell, pageAttrs } from "~/web/layout";
 import { readPreferences } from "~/web/settings";
 import { ArchiveView } from "~/web/views";
@@ -13,7 +13,7 @@ import { ArchiveView } from "~/web/views";
  */
 export default defineHandler((event) => {
   const prefs = readPreferences(event);
-  const editions = listEditions(1000);
+  const editions = archiveIndex();
 
   return (
     <html {...pageAttrs({ prefs, cacheControl: "no-cache" })}>

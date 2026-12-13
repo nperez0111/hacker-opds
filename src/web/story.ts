@@ -32,6 +32,7 @@ import {
   commentBodyHtml,
   depthClass,
   relativeAge,
+  snippet,
   stripLeadingHeading,
   threadLabel,
 } from "~/epub/render";
@@ -59,17 +60,20 @@ export function threadAnchor(index: number): string {
 export function articleHtml(story: StoryRow, article: ArticleRecord | null): string {
   if (!article || article.state === "failed" || !article.xhtml.trim()) {
     const code = article?.error_code ?? "extraction_empty";
+    if (code === "interactive" && story.url) {
+      return `<div class="stub"><p class="reason">Interactive page</p>` +
+        `<p>${articleErrorText(code)}</p><p><a class="btn" href="${xmlEscape(story.url)}" rel="noreferrer">Open original ↗</a> ` +
+        `<a class="btn" href="#comments">Read comments</a></p></div>`;
+    }
     const status = article?.http_status ? ` (HTTP ${article.http_status})` : "";
     const source = story.url
-      ? `\n<p>Source: <a href="${xmlEscape(story.url)}" rel="noreferrer">${xmlEscape(
-          story.url,
-        )}</a></p>`
+      ? `\n<p><a class="btn" href="${xmlEscape(story.url)}" rel="noreferrer">Read original ↗</a></p>`
       : "";
     return (
       `<div class="stub">\n` +
       `<p class="reason">Article text unavailable</p>\n` +
       `<p>${xmlEscape(articleErrorText(code))}</p>\n` +
-      `<p>Reason code: <code>${xmlEscape(code)}</code>${status}</p>` +
+      `<details><summary>Technical details</summary><code>${xmlEscape(code)}</code>${status}</details>` +
       `${source}\n` +
       `<p>The Hacker News discussion follows.</p>\n` +
       `</div>`
@@ -78,7 +82,8 @@ export function articleHtml(story: StoryRow, article: ArticleRecord | null): str
 
   // The page prints the title as its own h1, so a leading heading repeating it
   // would be the second copy on screen.
-  return stripLeadingHeading(article.xhtml, article.title || story.title);
+  return stripLeadingHeading(article.xhtml, article.title || story.title)
+    .replace(/<img\s/gi, '<img loading="lazy" decoding="async" ');
 }
 
 /** Byline under the article heading, or an empty string when nothing is known. */
@@ -153,14 +158,7 @@ function commentHtml(
   const comment = node.row;
   const isOp = story.author != null && comment.author === story.author;
 
-  const bits: string[] = [];
-  // No depth marker here, unlike the book. The book's comments are a flat list
-  // and "L3" is the only thing placing them in the tree; the page nests them,
-  // so the indent already says it, and the ancestors are pinned to the top of
-  // the viewport besides - which names them rather than merely counting them.
-  // Printing it too would spend a third of a one-line header restating what is
-  // on screen.
-  bits.push(authorName(comment.author, isOp));
+  const bits = [authorName(comment.author, isOp)];
   const age = relativeAge(comment.created_at_i, story.created_at_i);
   if (age) bits.push(xmlEscape(age));
 
@@ -168,11 +166,12 @@ function commentHtml(
   // collapsed comment that just said "collapsed" would give the reader no way
   // to judge whether reopening it is worth a page flash.
   const replies = countReplies(node);
-  if (replies > 0) {
-    bits.push(
-      `<span class="kidcount">${replies} repl${replies === 1 ? "y" : "ies"}</span>`,
-    );
-  }
+  const count = replies > 0
+    ? ` <span class="kidcount">${replies} repl${replies === 1 ? "y" : "ies"}</span>`
+    : "";
+  const preview = comment.depth === 0 && comment.text_html
+    ? `<span class="fold-preview">${xmlEscape(snippet(comment.text_html, 96))}</span>`
+    : "";
 
   const kids = node.children.length
     ? `<div class="kids">${node.children
@@ -182,7 +181,7 @@ function commentHtml(
 
   return (
     `<details class="${depthClass(comment.depth, indentMax)}" id="c${comment.id}" open>` +
-    `<summary class="chead">${bits.join(" \u00b7 ")}</summary>` +
+    `<summary class="chead">${bits.join(" \u00b7 ")}${count}${preview}</summary>` +
     `<div class="cbody">${commentBodyHtml(comment)}</div>` +
     kids +
     `</details>`

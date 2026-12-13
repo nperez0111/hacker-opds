@@ -737,7 +737,7 @@ function panel(opts: {
 }
 
 /** Every option group, as the panel orders them. */
-const GROUP_COUNT = FONTS.length + TEXT_SIZES.length + LINE_SPACINGS.length + 3;
+const GROUP_COUNT = FONTS.length + TEXT_SIZES.length + LINE_SPACINGS.length + 4;
 
 describe("the settings panel markup", () => {
   const html = panel({ path: "/story/44921137", font: "literata", theme: "dark" });
@@ -756,7 +756,8 @@ describe("the settings panel markup", () => {
     const fontLinks = html.match(/href="\/settings\?font=/g) ?? [];
     expect(fontLinks.length).toBe(FONTS.length);
     const themeLinks = html.match(/href="\/settings\?theme=/g) ?? [];
-    expect(themeLinks.length).toBe(3);
+    expect(themeLinks.length).toBe(4);
+    expect(html).toContain('href="/settings?theme=ink&amp;');
   });
 
   test("labels each font option with its name and sets it in that font", () => {
@@ -809,12 +810,12 @@ describe("the settings panel markup", () => {
     }
   });
 
-  test("orders the groups typography first, room last", () => {
+  test("puts display mode first, then typography", () => {
     const order = [
+      "settings-theme-group",
       "settings-font-group",
       "settings-size-group",
       "settings-spacing-group",
-      "settings-theme-group",
     ].map((id) => html.indexOf(`<h3 class="settings-group" id="${id}">`));
     expect(order.every((i) => i > -1)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -915,7 +916,7 @@ describe("the settings panel markup", () => {
       const out = panel({ path: "/", font: id });
       const marked = out.match(/class="settings-option ([a-z-]+)" href="[^"]*" rel="nofollow" aria-current/g) ?? [];
       expect(marked.length).toBe(4);
-      expect(marked[0]).toContain(`font-${id}`);
+      expect(marked[1]).toContain(`font-${id}`);
     }
   });
 });

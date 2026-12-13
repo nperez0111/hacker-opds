@@ -613,6 +613,17 @@ describe("serviceWorkerJs - freshness, executed", () => {
     expect(worker.entry("/story/1")?.headers.get(FRESH_FOR_HEADER)).toBe("0");
   });
 
+  test("refreshes a fresh story after a display preference changes", async () => {
+    const worker = boot({
+      now: NOW,
+      seed: [{ url: "/story/1", at: NOW - 1000, fresh: 86400 }],
+    });
+    await worker.navigate("/settings?theme=ink&to=%2F");
+    const response = await worker.navigate("/story/1");
+    expect(await response?.text()).toBe("network body");
+    expect(worker.at("/story/1")).toBe(NOW);
+  });
+
   test("serves an entry within its window without touching the network", async () => {
     // The quiet-page fix: a story opened twice in a day no longer pays for a
     // full network round trip on the second visit.
@@ -1638,7 +1649,7 @@ describe("APP_JS - scroll correction, as written", () => {
   test("delegates a single click listener from the document", () => {
     // A busy story is several hundred comments; that many registrations is a
     // measurable cost on this hardware for something most readers never tap.
-    expect(APP_JS).toContain('document.addEventListener(\n    "click",');
+    expect(APP_JS).toMatch(/document\.addEventListener\(\s*"click",/);
     expect(APP_JS).toContain('closest("summary.chead")');
     expect(SCROLL_CODE.length).toBeGreaterThan(0);
   });

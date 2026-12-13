@@ -21,7 +21,7 @@ import {
   ICON_SVG_URL,
   MANIFEST_URL,
 } from "~/web/assets";
-import { FONT_CSS_URL } from "~/web/fonts";
+import { FONT_CSS_URL, readingFace } from "~/web/fonts";
 import { SETTINGS_ID, settingsPanelHtml, type Preferences } from "~/web/settings";
 
 /**
@@ -47,32 +47,12 @@ export const SITE_NAME = "Hacker News Daily";
  */
 export const SOURCE_URL = "https://github.com/nperez0111/hacker-opds";
 
-/**
- * Nav destinations.
- *
- * OPDS is listed alongside the HTML sections on purpose. The catalogue is the
- * reason this service exists, and a reader who arrives at the website on a
- * device with a reader app installed needs to be told the feed URL somewhere.
- *
- * Search sits third, between the two ways of browsing and the machine-readable
- * catalogue, because that is where it belongs in the order someone reaches for
- * them: today, then the archive, then find something in it.
- *
- * Five items - four here and Settings below - do not shrink the targets. The
- * bar is `display: flex` with `flex-wrap: wrap`, and a flex item's automatic
- * minimum size is its min-content width, so a one-word link cannot be
- * compressed below the width of its word: when the row runs out of space it
- * breaks to a second line and every target keeps its full width and its 48px
- * height. The cost of the fifth item is up to 48px of masthead on a narrow
- * panel, paid only when the words do not fit, which is a fair price for making
- * the archive searchable from every page.
- */
+/** Keep feeds in the footer and reserve the top row for browsing. */
 const NAV = [
   { href: "/", label: "Today" },
   { href: "/archive", label: "Archive" },
   { href: "/saved", label: "Saved" },
   { href: "/search", label: "Search" },
-  { href: "/opds", label: "OPDS" },
 ] as const;
 
 export interface PageAttrOptions {
@@ -178,6 +158,8 @@ export function isCurrentSection(href: string, path: string): boolean {
 export function Shell(props: ShellProps) {
   const { title, prefs, path, description, meta, feed } = props;
   const { theme } = prefs;
+  const headline = readingFace(prefs.font, 700);
+  const prose = path.startsWith("/story/") && readingFace(prefs.font, 400);
   const fullTitle = title === SITE_NAME ? title : `${title} \u00b7 ${SITE_NAME}`;
 
   return (
@@ -186,6 +168,11 @@ export function Shell(props: ShellProps) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{fullTitle}</title>
+        <link rel="stylesheet" href={CSS_URL} />
+        <link rel="stylesheet" href={FONT_CSS_URL} />
+        {headline ? <link rel="preload" href={headline} as="font" type="font/woff2" crossOrigin="anonymous" /> : null}
+        {prose ? <link rel="preload" href={prose} as="font" type="font/woff2" crossOrigin="anonymous" /> : null}
+        <script src={APP_JS_URL} defer></script>
         {description ? <meta name="description" content={description} /> : null}
         {/*
          * This is a reading mirror, not a publisher. Crawlers are turned away
@@ -223,7 +210,7 @@ export function Shell(props: ShellProps) {
          * paints browser chrome around the page should match the page, and with
          * a server-resolved theme we already know which one it is.
          */}
-        <meta name="color-scheme" content={theme === "auto" ? "light dark" : theme} />
+        <meta name="color-scheme" content={theme === "auto" ? "light dark" : theme === "ink" ? "light" : theme} />
         {/*
          * theme-color paints the browser's own chrome - Chrome's address bar on
          * Android, the status bar of an installed app - and until now the
@@ -260,14 +247,6 @@ export function Shell(props: ShellProps) {
         <link rel="icon" type="image/svg+xml" href={ICON_SVG_URL} />
         <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href={FAVICON_ICO_URL} />
         <link rel="apple-touch-icon" sizes="180x180" href={APPLE_TOUCH_ICON_URL} />
-        <link rel="stylesheet" href={CSS_URL} />
-        {/*
-         * Separate from the site stylesheet on purpose: this file is generated
-         * from the font registry and its URL moves whenever a face is rebuilt.
-         * Folding it into site.css would evict the entire stylesheet from every
-         * reader's cache on any font change.
-         */}
-        <link rel="stylesheet" href={FONT_CSS_URL} />
         <link rel="manifest" href={MANIFEST_URL} />
         {/*
          * Advertises the catalogue to anything that autodiscovers feeds, and
@@ -311,15 +290,10 @@ export function Shell(props: ShellProps) {
                   {item.label}
                 </a>
               ))}
-              {/*
-               * One entry rather than a separate theme toggle. Theme and
-               * reading font are both reader preferences and both live in the
-               * panel; a fifth nav item would shrink every target on a narrow
-               * screen to buy a one-tap shortcut for half of them.
-               *
-               * A fragment link, so opening the panel costs no request and
-               * works with scripting off.
-               */}
+              <form class="quick-search" method="GET" action="/search" role="search">
+                <input type="search" name="q" placeholder="Search stories" aria-label="Search stories" maxLength={256} />
+                <kbd>/</kbd>
+              </form>
               <a href={`#${SETTINGS_ID}`}>Settings</a>
             </nav>
             <p class="meta" data-connection-status hidden role="status" aria-live="polite"></p>
@@ -367,12 +341,6 @@ export function Shell(props: ShellProps) {
          * across the content.
          */}
         {html(settingsPanelHtml({ path, ...prefs }))}
-        {/*
-         * Deferred and last. Nothing above depends on it: it registers the
-         * service worker and reveals the offline controls, both of which are
-         * additions to a page that has already rendered and already works.
-         */}
-        <script src={APP_JS_URL} defer></script>
       </body>
     </>
   );

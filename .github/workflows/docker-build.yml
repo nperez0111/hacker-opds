@@ -46,6 +46,7 @@ jobs:
           bun-version-file: .bun-version
 
       - run: bun install --frozen-lockfile
+      - run: bunx playwright-core install --with-deps --only-shell chromium
 
       - name: Typecheck
         run: bun run typecheck

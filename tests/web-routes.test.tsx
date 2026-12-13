@@ -371,7 +371,7 @@ describe("GET /saved", () => {
     expect(body).toContain('data-theme="dark"');
     expect(body).toContain("data-reader-library");
     expect(body).toContain('href="/saved" aria-current="page"');
-    expect(body).toContain("it does not download it");
+    expect(body).toContain("Download stories separately for offline reading");
     expect(body).toContain("Enable JavaScript");
   });
 });

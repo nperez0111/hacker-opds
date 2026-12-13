@@ -382,6 +382,16 @@ export interface EditionSummary {
   built_at: number | null;
 }
 
+/** Give each day a recognisable headline without loading 90 story lists. */
+export function archiveIndex() {
+  return getDb()
+    .query<EditionSummary & { headline: string | null }, []>(
+      `SELECT date, story_count, built_at,
+         (SELECT title FROM stories WHERE edition_date = e.date ORDER BY rank LIMIT 1) AS headline
+       FROM editions e WHERE state != 'pending' ORDER BY date DESC LIMIT 1000`,
+    ).all();
+}
+
 export function listEditions(limit = 100, offset = 0): EditionSummary[] {
   return getDb()
     .query<EditionSummary, [number, number]>(

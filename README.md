@@ -99,17 +99,7 @@ carries the right theme — no flash, which on e-ink is a full panel refresh.
 
 ### Docker
 
-```bash
-docker run -d \
-  --name hacker-opds \
-  -p 8080:3000 \
-  -v hacker-opds-data:/data \
-  -e TZ=Europe/Amsterdam \
-  -e EDITION_TZ=Europe/Amsterdam \
-  ghcr.io/nperez0111/hacker-opds:main
-```
-
-Or with the provided compose file:
+Use the provided Compose file for the reader and its private browser service:
 
 ```bash
 docker compose up -d
@@ -123,7 +113,14 @@ Portainer's stack environment, or in a `.env` file before deploying:
 TZ=America/New_York docker compose up -d
 ```
 
-The image is ~117 MB, of which 83 MB is the Bun binary. It runs as a non-root
+The browser service runs the Playwright driver. Each uncached external story
+gets a fresh headless Chromium process, one at a time, closed after rendering.
+The browser has no archive mount or published port. Keep the image and `npx`
+versions in Compose aligned with `playwright-core` in `package.json`. The
+driver needs npm access on first startup. Update the Portainer stack definition
+when upgrading from a single-container deployment.
+
+The reader runs as a non-root
 user, stores everything under `/data`, and ships a healthcheck that reads
 `/healthz` rather than trusting the status code (the endpoint answers 200 even
 when degraded, by design).
@@ -137,6 +134,7 @@ Requires [Bun](https://bun.sh) 1.4.5 (see `.bun-version`).
 
 ```bash
 bun install
+bunx playwright-core install --with-deps --only-shell chromium
 bun run dev          # http://localhost:3000
 ```
 
@@ -241,7 +239,8 @@ always reachable by definition. Set this only when a proxy hides the real one.
 
 | Variable | Default | |
 |---|---|---|
-| `FETCH_CONCURRENCY` | `4` | Parallel article fetches |
+| `FETCH_CONCURRENCY` | `4` | Parallel story builds; browser renders are serial |
+| `PLAYWRIGHT_WS_ENDPOINT` | unset | Playwright server; unset launches local Chromium |
 | `FETCH_TIMEOUT_MS` | `20000` | |
 | `PER_DOMAIN_DELAY_MS` | `1000` | Gap between hits on one domain |
 | `HN_REQUEST_DELAY_MS` | `2000` | Gap between HN item pages (serialised) |
@@ -409,7 +408,7 @@ either way.
 
 Bun · [Nitro](https://nitro.build) 3 · [h3](https://h3.dev) v2 ·
 [mono-jsx](https://github.com/ije/mono-jsx) · `bun:sqlite` ·
-[defuddle](https://github.com/kepano/defuddle) · linkedom · JSZip ·
+[Playwright](https://playwright.dev) · [defuddle](https://github.com/kepano/defuddle) · linkedom · JSZip ·
 [@resvg/resvg-js](https://github.com/yisibl/resvg-js) · Temporal
 
 Fonts are [Charis SIL](https://software.sil.org/charis/),

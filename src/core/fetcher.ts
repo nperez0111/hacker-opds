@@ -1,6 +1,7 @@
 import { limitConcurrency } from "~/core/concurrency";
 import robotsParser from "robots-parser";
 import { config, userAgent } from "~/config";
+import { chromium, type Page, type Route } from "playwright-core";
 
 export type FetchErrorCode =
   | "robots_disallowed"
@@ -23,9 +24,12 @@ export class FetchFailure extends Error {
 const HTML_TYPES = ["text/html", "application/xhtml+xml"];
 const MAX_REDIRECTS = 5;
 
-let limiter: ReturnType<typeof limitConcurrency> | undefined;
-function limit() {
-  return (limiter ??= limitConcurrency(config().fetchConcurrency));
+const browserSlot = limitConcurrency(1);
+
+// The offline fixture harness intercepts browser traffic as well as Bun fetch.
+let replay: ((route: Route) => Promise<void>) | undefined;
+export function setBrowserReplayForTests(handler: typeof replay) {
+  replay = handler;
 }
 
 /** Per-host serialisation: each host waits out perDomainDelayMs between hits. */
@@ -85,90 +89,91 @@ export interface FetchedPage {
   contentType: string;
 }
 
-async function readCapped(res: Response, maxBytes: number): Promise<string> {
-  const reader = res.body?.getReader();
-  if (!reader) return "";
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel();
-      throw new FetchFailure("too_large");
-    }
-    chunks.push(value);
+function checkResponse(status: number, headers: Record<string, string>) {
+  if (status < 200 || status >= 300) throw new FetchFailure(`http_${status}`, status);
+  const type = headers["content-type"] ?? "";
+  if (!HTML_TYPES.includes(type.split(";")[0]!.trim().toLowerCase())) {
+    throw new FetchFailure("unsupported_content_type", status);
   }
-
-  const joined = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    joined.set(chunk, offset);
-    offset += chunk.byteLength;
+  if (Number(headers["content-length"]) > config().maxFetchBytes) {
+    throw new FetchFailure("too_large", status);
   }
-  return new TextDecoder("utf-8").decode(joined);
+  return type;
 }
 
-/**
- * Fetches an HTML page under the project's politeness rules. Redirects are
- * followed manually so the hop count is bounded and robots.txt is re-checked
- * against the final origin.
- */
-export async function fetchPage(rawUrl: string): Promise<FetchedPage> {
-  const c = config();
-  return limit()(async () => {
-    let url = rawUrl;
-
-    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      if (!(await isAllowed(url))) throw new FetchFailure("robots_disallowed");
-
-      const host = new URL(url).host;
-      const res = await politeSlot(host, () =>
-        fetch(url, {
-          redirect: "manual",
-          headers: {
-            "user-agent": userAgent(),
-            accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
-            "accept-language": "en",
-          },
-          signal: AbortSignal.timeout(c.fetchTimeoutMs),
-        }),
-      ).catch((err: unknown) => {
-        const name = (err as Error)?.name;
-        throw new FetchFailure(
-          name === "TimeoutError" || name === "AbortError"
-            ? "timeout"
-            : "network_error",
-        );
-      });
-
-      if (res.status >= 300 && res.status < 400) {
-        const loc = res.headers.get("location");
-        await res.body?.cancel();
-        if (!loc) throw new FetchFailure(`http_${res.status}`, res.status);
-        url = new URL(loc, url).toString();
-        continue;
+// Playwright routes only see the first URL in a redirect chain. Intercept
+// document requests in Chromium so each hop gets the same policy checks.
+async function guardNavigation(page: Page) {
+  const session = await page.context().newCDPSession(page);
+  const { frameTree } = await session.send("Page.getFrameTree");
+  let hops = 0;
+  let failure: FetchFailure | undefined;
+  session.on("Fetch.requestPaused", async (event) => {
+    const { requestId, responseStatusCode: status } = event;
+    const abort = () => session.send("Fetch.failRequest", { requestId, errorReason: "Aborted" }).catch(() => {});
+    if (event.frameId !== frameTree.frame.id) return abort();
+    try {
+      if (status === undefined) {
+        const url = new URL(event.request.url);
+        if (hops++ > MAX_REDIRECTS) throw new FetchFailure("too_many_redirects");
+        if (!(await isAllowed(url.href))) throw new FetchFailure("robots_disallowed");
+        await politeSlot(url.host, () => session.send("Fetch.continueRequest", { requestId }));
+      } else {
+        const headers = Object.fromEntries((event.responseHeaders ?? []).map(h => [h.name.toLowerCase(), h.value]));
+        if (!(status >= 300 && status < 400 && headers.location)) checkResponse(status, headers);
+        await session.send("Fetch.continueRequest", { requestId });
       }
-
-      if (!res.ok) {
-        await res.body?.cancel();
-        throw new FetchFailure(`http_${res.status}`, res.status);
-      }
-
-      const contentType = res.headers.get("content-type") ?? "";
-      if (!HTML_TYPES.some((t) => contentType.includes(t))) {
-        await res.body?.cancel();
-        throw new FetchFailure("unsupported_content_type", res.status);
-      }
-
-      return {
-        html: await readCapped(res, c.maxFetchBytes),
-        finalUrl: res.url || url,
-        status: res.status,
-        contentType,
-      };
+    } catch (err) {
+      failure = err instanceof FetchFailure ? err : new FetchFailure("network_error");
+      await abort();
     }
-    throw new FetchFailure("too_many_redirects");
+  });
+  await session.send("Fetch.enable", { patterns: [
+    { resourceType: "Document", requestStage: "Request" },
+    { resourceType: "Document", requestStage: "Response" },
+  ] });
+  return () => failure;
+}
+
+async function render(page: Page, url: string): Promise<FetchedPage> {
+  const { fetchTimeoutMs, maxFetchBytes } = config();
+  if (replay) await page.context().route("**/*", replay);
+  const failure = replay ? () => undefined : await guardNavigation(page);
+  const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: fetchTimeoutMs })
+    .catch(err => { throw failure() ?? err; });
+  if (!response) throw failure() ?? new FetchFailure("network_error");
+  const status = response.status();
+  const contentType = checkResponse(status, response.headers());
+  // Give client-rendered posts time to replace their loading shell, without
+  // waiting indefinitely for analytics, streaming requests or an interactive demo.
+  await page.waitForFunction(() => {
+    const root = document.querySelector("article, main, [role=main]") ?? document.body;
+    return Array.from(root.querySelectorAll("p, pre")).some(node => (node.textContent?.trim().length ?? 0) >= 80);
+  }, undefined, { timeout: 4000, polling: 150 }).catch(err => {
+    if (err.name !== "TimeoutError") throw err;
+  });
+  if (failure()) throw failure();
+  const html = await page.content();
+  if (Buffer.byteLength(html) > maxFetchBytes) throw new FetchFailure("too_large", status);
+  return { html, finalUrl: page.url(), status, contentType };
+}
+
+export async function fetchPage(url: string): Promise<FetchedPage> {
+  if (!/^https?:\/\//i.test(url)) throw new FetchFailure("unsupported_content_type");
+  return browserSlot(async () => {
+    const endpoint = process.env.PLAYWRIGHT_WS_ENDPOINT;
+    const browser = endpoint
+      ? await chromium.connect(endpoint, { timeout: config().fetchTimeoutMs })
+      : await chromium.launch({ chromiumSandbox: process.platform === "linux" });
+    try {
+      const page = await browser.newPage({ serviceWorkers: "block", acceptDownloads: false,
+        locale: "en-US", userAgent: userAgent() });
+      return await render(page, url);
+    } catch (err) {
+      if (err instanceof FetchFailure) throw err;
+      throw new FetchFailure((err as Error).name === "TimeoutError" ? "timeout" : "network_error");
+    } finally {
+      await browser.close();
+    }
   });
 }

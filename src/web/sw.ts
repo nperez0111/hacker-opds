@@ -421,7 +421,7 @@ function put(request, response) {
     .then(function (cache) {
       return stamped(copy, Date.now()).then(function (entry) {
         return cache.put(request, entry).then(function () {
-          return notifyCacheChanged();
+          if (new URL(request.url).pathname.indexOf("/story/") === 0) return notifyCacheChanged();
         });
       });
     })
@@ -437,7 +437,10 @@ function notifyCacheChanged() {
   });
 }
 
-function cacheFirst(request) {
+// Story contents are immutable, but their server-rendered settings are not.
+// Keep the previous copy as the offline fallback until a new one arrives.
+var preferencesKey = "/.reader-preferences-changed";
+function cacheFirst(request, preferencesAt) {
   /*
    * A reload asks for new bytes outright, and the browser marks the request
    * "reload" to say so. Honouring it here is what makes the browser's own
@@ -448,6 +451,11 @@ function cacheFirst(request) {
    */
   var reload = request.cache === "reload";
   return caches.match(request).then(function (hit) {
+    if (hit && preferencesAt && cachedAt(hit) < preferencesAt) {
+      return fetch(request, { cache: "reload" })
+        .then(function (res) { return res.status === 200 ? put(request, res) : hit; })
+        .catch(function () { return hit; });
+    }
     if (hit && !reload && !isExpired(hit, Date.now())) {
       if (Date.now() - cachedAt(hit) <= freshFor(hit) * 1000) {
         /*
@@ -558,6 +566,13 @@ self.addEventListener("fetch", function (event) {
 
   var url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname === "/settings" || url.pathname === "/theme") {
+    var changed = new Response("", { headers: { [STAMP_HEADER]: String(Date.now()) } });
+    event.waitUntil(caches.open(CACHE).then(function (cache) {
+      return cache.put(preferencesKey, changed);
+    }).catch(function () {}));
+    return;
+  }
   if (isBypassed(url.pathname)) return;
 
   /*
@@ -582,7 +597,9 @@ self.addEventListener("fetch", function (event) {
   if (!navigation) return;
 
   if (isImmutablePage(url.pathname)) {
-    event.respondWith(cacheFirst(request));
+    event.respondWith(caches.match(preferencesKey).then(function (stamp) {
+      return cacheFirst(request, cachedAt(stamp));
+    }));
     return;
   }
 
@@ -939,18 +956,15 @@ export const APP_JS = `/* hacker-opds */
    * The pixel of slack is what stops a stop you are already parked on from
    * being its own answer, in either direction.
    */
-  function threadStop(stops, back) {
-    var i;
-    if (back) {
-      for (i = stops.length - 1; i >= 0; i -= 1) {
-        if (stops[i].getBoundingClientRect().top < -1) return stops[i];
-      }
-      return null;
+  function threadStop(stops, back, edge) {
+    var lo = 0, hi = stops.length;
+    while (lo < hi) {
+      var mid = (lo + hi) >>> 1;
+      var top = stops[mid].getBoundingClientRect().top;
+      if (back ? top < edge - 1 : top <= edge + 1) lo = mid + 1;
+      else hi = mid;
     }
-    for (i = 0; i < stops.length; i += 1) {
-      if (stops[i].getBoundingClientRect().top > 1) return stops[i];
-    }
-    return null;
+    return stops[back ? lo - 1 : lo] || null;
   }
 
   var jump = document.querySelector("[data-thread-jump]");
@@ -1005,9 +1019,10 @@ export const APP_JS = `/* hacker-opds */
         if (!arrow) return;
 
         var back = arrow.getAttribute("data-thread-jump-to") === "prev";
-        var stop = threadStop(back ? behind : ahead, back);
+        var edge = jump.offsetHeight || 0;
+        var stop = threadStop(back ? behind : ahead, back, edge);
         if (!stop) return;
-        var delta = stop.getBoundingClientRect().top;
+        var delta = stop.getBoundingClientRect().top - (stop === behind[0] && stop.id === "top" ? 0 : edge);
         if (delta) window.scrollBy(0, delta);
       },
       false
@@ -1257,13 +1272,15 @@ export const APP_JS = `/* hacker-opds */
     wirePull();
     document.addEventListener("reader-updated", scan);
     if (window.addEventListener) {
-      window.addEventListener("pageshow", scan);
+      window.addEventListener("pageshow", function (event) {
+        if (event.persisted) scan();
+      });
       window.addEventListener("focus", scan);
     }
     navigator.serviceWorker.addEventListener("controllerchange", scan);
     navigator.serviceWorker.addEventListener("message", function (event) {
       var data = event.data || {};
-      if (data.type === "cache-updated" || data.type === "cache-purged" || data.type === "save-progress") scan();
+      if (data.type === "cache-updated" || data.type === "cache-purged") scan();
     });
 
     var button = document.querySelector("[data-save-edition]");
@@ -1322,7 +1339,7 @@ export const APP_JS = `/* hacker-opds */
   }
 })();
 ${READER_JS}
-`;
+`.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\n\s+/g, "\n");
 
 /** Web app manifest. Small, and deliberately monochrome. */
 export function webManifest(): string {

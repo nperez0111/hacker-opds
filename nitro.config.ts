@@ -16,7 +16,7 @@ export default defineConfig({
   // shipping are separate decisions, and only the second one is this option.
   // Tracing follows their own requires, which is how turndown drags in
   // @mixmark-io/domino, the package whose absence broke every story page.
-  traceDeps: ["@resvg/resvg-js", "turndown"],
+  traceDeps: ["@resvg/resvg-js", "turndown", "playwright-core"],
 
   // Nitro v3 defaults serverDir to `false`, which silently disables scanning of
   // routes/ middleware/ plugins/ tasks/. It must be set explicitly.

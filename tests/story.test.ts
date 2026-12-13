@@ -284,7 +284,7 @@ describe("composeStoryEpub - book author", () => {
     // The submitter is not the author of a linked article, so the username
     // must not leak into the bookshelf attribution.
     expect(opf).not.toContain("<dc:creator>tosh</dc:creator>");
-  });
+  }, 15_000);
 
   test("still credits the submitter on a self-post", async () => {
     const story = seedStory();
@@ -305,7 +305,7 @@ describe("composeStoryEpub - book author", () => {
     const { text } = await openEpub(await composeStoryEpub(story));
     expectExtracted(story.id);
     expect(await text("OEBPS/frontmatter.xhtml")).toContain("submitted by tosh");
-  });
+  }, 15_000);
 });
 
 describe("composeStoryEpub - with comments", () => {

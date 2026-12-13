@@ -89,8 +89,9 @@ interface ThemeOption {
 
 const THEME_OPTIONS: readonly ThemeOption[] = [
   { id: "auto", label: "Auto", note: "Follow the device setting." },
-  { id: "light", label: "Light", note: "Black on white, always." },
-  { id: "dark", label: "Dark", note: "White on black, always." },
+  { id: "ink", label: "E-ink", note: "High contrast, solid rules and larger controls." },
+  { id: "light", label: "Light", note: "Dark text on warm paper." },
+  { id: "dark", label: "Dark", note: "Light text on charcoal." },
 ];
 
 /**
@@ -236,24 +237,19 @@ export function settingsPanelHtml(opts: SettingsPanelOptions): string {
     }),
   ).join("");
 
-  /*
-   * Font, size, spacing, theme. The three typographic groups sit together
-   * because a reader adjusting one has usually just been unsatisfied by
-   * another, and theme is last because it is the one choice that is about the
-   * room rather than the page.
-   */
   return (
     `<section id="${SETTINGS_ID}" class="settings" aria-labelledby="settings-title">` +
+    `<a class="btn settings-exit" href="${attr(path)}">Done</a>` +
     `<h2 class="settings-title" id="settings-title">Settings</h2>` +
-    `<p class="settings-intro">Stored in a cookie on this device. No account, no scripting.</p>` +
+    `<p class="settings-intro">Reading preferences are saved on this device.</p>` +
+    `<h3 class="settings-group" id="settings-theme-group">Theme</h3>` +
+    `<ul class="settings-options" aria-labelledby="settings-theme-group">${themeOptions}</ul>` +
     `<h3 class="settings-group" id="settings-font-group">Reading font</h3>` +
     `<ul class="settings-options" aria-labelledby="settings-font-group">${fontOptions}</ul>` +
     `<h3 class="settings-group" id="settings-size-group">Text size</h3>` +
     `<ul class="settings-options" aria-labelledby="settings-size-group">${sizeOptions}</ul>` +
     `<h3 class="settings-group" id="settings-spacing-group">Line spacing</h3>` +
     `<ul class="settings-options" aria-labelledby="settings-spacing-group">${spacingOptions}</ul>` +
-    `<h3 class="settings-group" id="settings-theme-group">Theme</h3>` +
-    `<ul class="settings-options" aria-labelledby="settings-theme-group">${themeOptions}</ul>` +
     `<p class="settings-done">` +
     `<a class="btn btn-primary settings-close" href="${attr(path)}">Close settings</a>` +
     `</p>` +

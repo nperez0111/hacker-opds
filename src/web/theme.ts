@@ -18,7 +18,7 @@
 import type { H3Event } from "nitro/h3";
 import { cookieValue, PREFERENCE_MAX_AGE, preferenceCookie } from "~/web/cookie";
 
-export type Theme = "auto" | "light" | "dark";
+export type Theme = "auto" | "light" | "dark" | "ink";
 
 export const THEME_COOKIE = "theme";
 
@@ -26,7 +26,7 @@ export const THEME_COOKIE = "theme";
 export const THEME_COOKIE_MAX_AGE = PREFERENCE_MAX_AGE;
 
 export function isTheme(value: string): value is Theme {
-  return value === "auto" || value === "light" || value === "dark";
+  return value === "auto" || value === "light" || value === "dark" || value === "ink";
 }
 
 /**
@@ -60,6 +60,7 @@ export function nextTheme(current: Theme): Theme {
 
 /** Label for the toggle: names the current state, not the destination. */
 export function themeLabel(current: Theme): string {
+  if (current === "ink") return "E-ink";
   if (current === "dark") return "Dark";
   if (current === "light") return "Light";
   return "Auto";

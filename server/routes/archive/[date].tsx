@@ -51,7 +51,6 @@ export default defineHandler((event) => {
           today={today()}
           stories={stories}
           save={estimateEditionSave(date)}
-          subtitle={longDate(date)}
         />
       </Shell>
     </html>

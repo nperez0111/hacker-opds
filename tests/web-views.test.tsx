@@ -426,7 +426,7 @@ describe("Shell - theme", () => {
   test("every setting is a link, so the panel works with scripting off", async () => {
     const html = await renderPage(<OfflineView />);
     expect(html).not.toContain("<button");
-    expect(html).not.toContain("<form");
+    expect(html.slice(html.indexOf('<section id="settings"'))).not.toContain("<form");
   });
 
   test("settings links are nofollow, so crawlers do not cycle a cookie", async () => {
@@ -451,18 +451,19 @@ describe("Shell - theme", () => {
 });
 
 describe("Shell - navigation", () => {
-  test("lists the three sections", async () => {
+  test("lists the browsing sections", async () => {
     const html = await renderPage(<OfflineView />);
     expect(html).toContain('<a href="/"');
     expect(html).toContain('<a href="/archive"');
     expect(html).toContain('<a href="/opds"');
     expect(html).toContain(">Today</a>");
     expect(html).toContain(">Archive</a>");
-    expect(html).toContain(">OPDS</a>");
+    expect(html).toContain(">Saved</a>");
+    expect(html).toContain(">Search</a>");
   });
 
   test("marks exactly one nav item as the current page", async () => {
-    for (const path of ["/", "/archive", "/opds"]) {
+    for (const path of ["/", "/archive", "/saved", "/search"]) {
       const html = await renderPage(<OfflineView />, { path });
       expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     }
@@ -581,12 +582,11 @@ describe("EditionView", () => {
     story({ id: 3, title: "Third story" }),
   ];
 
-  test("heads the page with the relative day and the exact date under it", async () => {
+  test("heads the edition with its exact date", async () => {
     const main = mainOf(
       await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />),
     );
-    expect(main).toContain('<h1 class="page-title">Today</h1>');
-    expect(main).toContain('<p class="page-sub">Sunday, 16 August 2026</p>');
+    expect(main).toContain('<h1 class="page-title">Sunday, 16 August 2026</h1>');
   });
 
   test("uses a supplied subtitle in place of the derived one", async () => {
@@ -642,10 +642,10 @@ describe("EditionView", () => {
     const main = mainOf(
       await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />),
     );
-    expect(main).toContain('<span class="rank">1</span>');
-    expect(main).toContain('<span class="rank">2</span>');
-    expect(main).toContain('<span class="rank">3</span>');
-    expect(main).not.toContain('<span class="rank">0</span>');
+    expect(main).toContain('<span class="rank">01</span>');
+    expect(main).toContain('<span class="rank">02</span>');
+    expect(main).toContain('<span class="rank">03</span>');
+    expect(main).not.toContain('<span class="rank">00</span>');
   });
 
   test("makes the whole row one link to the story page", async () => {
@@ -663,14 +663,13 @@ describe("EditionView", () => {
       await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />),
     );
     expect(main).toContain('<span class="story-title">First story</span>');
-    expect(main).toContain(
-      '<span class="story-meta">seangoedecke.com \u00b7 1 point \u00b7 1 comment \u00b7 5 min</span>',
-    );
+    expect(main).toContain('<span class="source">seangoedecke.com</span>');
+    expect(main).toContain('<span class="points"><span>1<span class="unit"> point</span>');
+    expect(main).toContain('href="/story/1#comments">1 comment</a>');
     // The text post names Hacker News as its source instead of a domain, and
     // has no article behind it, so the line ends at the comment count.
-    expect(main).toContain(
-      '<span class="story-meta">Hacker News \u00b7 957 points \u00b7 208 comments</span>',
-    );
+    expect(main).toContain('<span class="source">Hacker News</span>');
+    expect(main).toContain('href="/story/2#comments">208 comments</a>');
   });
 
   test("says how long a row takes to read, but never says 'read' about it", async () => {
@@ -682,7 +681,7 @@ describe("EditionView", () => {
      * score and a comment count, "read" is the one word in it that no reader
      * needs, and it is what pushes the line onto a second row on a Kobo.
      */
-    expect(main).toContain("1 comment \u00b7 5 min");
+    expect(main).toContain('<span class="duration">5 min</span>');
     expect(main).not.toContain("min read");
   });
 
@@ -699,7 +698,8 @@ describe("EditionView", () => {
       ),
     );
     expect(main).not.toContain("min");
-    expect(main).toContain("957 points \u00b7 208 comments</span>");
+    expect(main).toContain('957<span class="unit"> points</span>');
+    expect(main).toContain('208 comments</a>');
   });
 
   test("escapes a hostile story title", async () => {
@@ -723,7 +723,7 @@ describe("EditionView", () => {
     );
     expect(main).toContain("This edition has no stories yet.");
     expect(main).not.toContain("<ol");
-    expect(main).toContain("0 stories");
+    expect(main).not.toContain("data-filters");
   });
 });
 
@@ -815,7 +815,7 @@ describe("EditionView - what the save button costs", () => {
   });
 
   test("states the storage cost, which is the other question", async () => {
-    expect(await render()).toContain("about 4.2 MB on the device");
+    expect(await render()).toContain("The full edition uses about 4.2 MB");
   });
 
   test("says that opening a page already saves it", async () => {
@@ -823,16 +823,16 @@ describe("EditionView - what the save button costs", () => {
     // that visited pages are saved automatically and made the button look like
     // the only way anything is kept.
     const main = await render();
-    expect(main).toContain("Pages are saved as you open them");
+    expect(main).toContain("Opened pages stay on this device");
     expect(main).not.toContain("Save for offline");
   });
 
   test("prints the legend for the marker, where a title attribute cannot reach", async () => {
-    expect(await render()).toContain("\u2193 marks a story that is already saved");
+    expect(await render()).toContain("\u2193 marks stories available offline");
   });
 
   test("names the retention period from the one place it is defined", async () => {
-    expect(await render()).toContain(`kept for ${CACHE_MAX_AGE_DAYS} days`);
+    expect(await render()).toContain(`for ${CACHE_MAX_AGE_DAYS} days`);
   });
 
   test("hides the note along with the button, for a reader with no worker", async () => {
@@ -873,17 +873,18 @@ describe("EditionView - the saved marker", () => {
 
   test("sits inside the row's anchor, so it joins the link's name", async () => {
     const main = await render();
-    const row = main.slice(main.indexOf('href="/story/11"'), main.indexOf("</a>"));
+    const start = main.indexOf('href="/story/11"');
+    const row = main.slice(start, main.indexOf("</a>", start));
     expect(row).toContain('data-saved-mark="/story/11"');
   });
 
-  test("comes after the title and meta, not inside them", async () => {
+  test("comes after the title and before the metadata", async () => {
     // In the title it would re-wrap the headline when it appeared; as the
     // row's own column it lines up down the page and moves nothing.
     const main = await render();
-    expect(main.indexOf('class="story-meta"')).toBeLessThan(
-      main.indexOf('data-saved-mark="/story/11"'),
-    );
+    const mark = main.indexOf('data-saved-mark="/story/11"');
+    expect(main.indexOf('class="story-title"')).toBeLessThan(mark);
+    expect(mark).toBeLessThan(main.indexOf('class="facts"'));
   });
 });
 
@@ -966,9 +967,12 @@ describe("StoryView", () => {
     const main = await render();
     // The comment count is the number actually rendered, not the HN figure,
     // because flagged and dead comments never reach the page.
-    expect(main).toContain(
-      '<p class="meta">957 points \u00b7 3 comments \u00b7 5 min read \u00b7 16 Aug 2025, 02:00</p>',
-    );
+    expect(main).toContain("Article · 5 min read");
+    expect(main).toContain("3 comments");
+    expect(main).toContain("2 threads · 957 points · 16 Aug 2025, 02:00");
+    expect(main.indexOf("End of article")).toBeGreaterThan(main.indexOf("</article>"));
+    expect(main.indexOf("End of article")).toBeLessThan(main.indexOf('id="comments"'));
+    expect(await render({ article: null })).not.toContain("End of article");
   });
 
   test("omits the reading time when extraction produced too little text", async () => {
@@ -1089,13 +1093,12 @@ describe("StoryView", () => {
     expect(main).not.toContain("data-thread-jump");
   });
 
-  test("puts the jump control last, after the discussion it walks", async () => {
-    // It is fixed, so where it sits in the source decides only its reading and
-    // tab order, and a convenience for a thumb must not come before the story.
+  test("keeps thread controls inside the discussion, ahead of the first thread", async () => {
     const main = await render();
-    expect(main.indexOf("data-thread-jump")).toBeGreaterThan(
-      main.indexOf("Back to top"),
-    );
+    for (const control of ["data-thread-jump", "data-fold", "data-replies"]) {
+      expect(main.indexOf(control)).toBeGreaterThan(main.indexOf('id="comments"'));
+      expect(main.indexOf(control)).toBeLessThan(main.indexOf('id="tA"'));
+    }
   });
 
   test("uses buttons, not links, because they go nowhere without script", async () => {

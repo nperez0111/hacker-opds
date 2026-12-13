@@ -677,7 +677,8 @@ describe("SITE_CSS - collapsible comments", () => {
     const rules = SITE_CSS.replace(/\/\*[\s\S]*?\*\//g, "");
     expect(rules).toContain("[open]"); // the test would otherwise be vacuous
     for (const rule of rules.split("}")) {
-      if (!rule.includes("[open]")) continue;
+      // The folded preview duplicates the first line; only that copy is conditional.
+      if (!rule.includes("[open]") || rule.includes(".fold-preview")) continue;
       expect(rule).not.toContain("display:");
       expect(rule).not.toContain("visibility:");
     }
@@ -814,42 +815,13 @@ describe("SITE_CSS - page layout", () => {
   });
 });
 
-/**
- * The one pinned element in the stylesheet, gated on the page script that can
- * serve it.
- *
- * These tests are the ban. The module doc at the top of the stylesheet says
- * there is no position: fixed; there is now exactly one, and the only thing
- * stopping the next one is this file.
- */
 describe("SITE_CSS - the thread jump button", () => {
   /** Declarations only. The prose above these rules discusses them by name. */
   const RULES = SITE_CSS.replace(/\/\*[\s\S]*?\*\//g, "");
 
-  test("pins nothing outside the thread jump rule", () => {
-    const gate = "html[data-thread-jump-ready] [data-thread-jump] {";
-    const start = RULES.indexOf(gate);
-    expect(start).toBeGreaterThan(-1);
-
-    // Walk the braces to find where the rule block actually ends, rather than
-    // trusting the next closing brace, which would be a declaration's.
-    let depth = 0;
-    let end = start;
-    for (let i = start + gate.length - 1; i < RULES.length; i++) {
-      if (RULES[i] === "{") depth++;
-      else if (RULES[i] === "}" && --depth === 0) {
-        end = i;
-        break;
-      }
-    }
-    expect(end).toBeGreaterThan(start);
-
-    const pins = [...RULES.matchAll(/position:\s*fixed/g)].map((m) => m.index!);
-    expect(pins.length).toBe(1);
-    for (const at of pins) {
-      expect(at).toBeGreaterThan(start);
-      expect(at).toBeLessThan(end);
-    }
+  test("the toolbar sticks within the discussion and never floats over the article", () => {
+    expect(RULES).not.toMatch(/position:\s*fixed/);
+    expect(RULES).toMatch(/\[data-thread-jump\] \{[^}]*position: sticky/);
   });
 
   test("shows on every display the script can serve, slow panels included", () => {

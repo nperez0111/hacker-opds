@@ -12,7 +12,28 @@
 # Algolia's ranking of a day cannot be reconstructed after the fact.
 
 services:
+  # Match playwright-core in package.json. Only the driver stays up between
+  # scrapes. No published port, application credentials or archive mount.
+  browser:
+    image: mcr.microsoft.com/playwright:v1.66.0-noble
+    user: pwuser
+    init: true
+    restart: unless-stopped
+    command: ["npx", "-y", "playwright@1.66.0", "run-server", "--host", "0.0.0.0", "--port", "3000", "--allowed-hosts", "browser:3000", "--max-clients", "1"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-H", "Host: browser:3000", "http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
   hacker-opds:
+    depends_on:
+      browser:
+        condition: service_healthy
     image: ghcr.io/nperez0111/hacker-opds:main
     container_name: hacker-opds
     restart: unless-stopped
@@ -39,6 +60,7 @@ services:
 
       PORT: "3000"
       DATA_DIR: /data
+      PLAYWRIGHT_WS_ENDPOINT: ws://browser:3000/
 
       # Leave PUBLIC_BASE_URL unset behind a reverse proxy that forwards the
       # Host header: the OPDS and RSS feeds then derive their absolute URLs

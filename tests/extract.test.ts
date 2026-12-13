@@ -127,6 +127,79 @@ describe("defuddleHtml", () => {
     const r = await defuddleHtml(html, "https://example.com/a");
     expectWellFormed(r.xhtml);
   });
+
+  test("recovers a minified article without explicit html, head or body tags", async () => {
+    const html = `<!doctype html><meta charset="utf-8"><title>Minified blog</title>
+      <article>${PROSE}<p><a href="notes">Notes</a></p></article>`;
+    const r = await defuddleHtml(html, "https://example.com/blog/post");
+    expect(r.title).toBe("Minified blog");
+    expect(r.xhtml).toContain("https://example.com/blog/notes");
+    expect(r.markdown).toContain("Paragraph 6");
+    expectWellFormed(r.xhtml);
+  });
+
+  test("keeps the original forum post even when replies dominate the page", async () => {
+    const html = page(`<div itemtype="https://schema.org/DiscussionForumPosting">
+      <div class="crawler-post"><div itemprop="articleBody">
+        <p>Our comments will close in February. Save your posts now.</p>
+      </div></div>
+      <div class="crawler-post" itemprop="comment">${PROSE}</div>
+      <div itemtype="http://schema.org/Comment">${PROSE}</div>
+      <section id="comments">${PROSE}</section></div>`);
+    const r = await defuddleHtml(html, "https://forum.example.com/t/closure/1");
+    for (const body of [r.xhtml, r.markdown]) {
+      expect(body).toContain("Our comments will close");
+      expect(body).not.toContain("quick brown fox");
+    }
+    expect(r.wordCount).toBeLessThan(20);
+  });
+
+  test("drops in-article related-story lists without losing the news", async () => {
+    const html = page(`<article><div class="articlesByTag toplist">
+      <h3>READ MORE</h3>${PROSE}</div><p>Today's actual report.</p></article>`);
+    const r = await defuddleHtml(html, "https://example.com/news");
+    expect(r.xhtml).toContain("actual report");
+    expect(r.markdown).not.toContain("quick brown fox");
+  });
+
+  test("recovers the Bluesky noscript post without the surrounding profile and prompts", async () => {
+    const html = page(`<noscript><div id="bsky_post_summary">
+      <p id="bsky_did">did:plc:abc</p>
+      <p id="bsky_post_text">Short &amp; sweet.</p>
+      </div><p>Enable JavaScript to use Bluesky.</p></noscript>`);
+    const r = await defuddleHtml(html, "https://bsky.app/profile/example.org/post/abc");
+    expect(r.markdown).toBe("Short & sweet.");
+    expect(r.wordCount).toBe(3);
+    expectWellFormed(r.xhtml);
+  });
+
+  test("distinguishes a simulator from an essay with an embedded simulator", async () => {
+    const demo = `<canvas></canvas><button>Restart simulation</button><input type="range">`;
+    const url = "https://example.com/demo";
+    const app = await defuddleHtml(page(`<main>${demo}</main>`), url);
+    expect(app.interactive).toBe(true);
+    expect(hasContent(app)).toBe(false);
+    const essay = await defuddleHtml(page(`<article>${demo}${PROSE}</article>`), url);
+    expect(essay.xhtml).toContain("quick brown fox");
+    expect(essay.xhtml).not.toContain("Restart simulation");
+    expect(essay.interactive).toBeFalsy();
+  });
+
+  test("recovers visible prose beside an embed, never just the SEO description", async () => {
+    const lead = "This photograph was assembled from many exposures taken from different perspectives.";
+    const head = `<meta property="og:description" content="${lead} ...">`;
+    const embed = `<iframe src="https://example.com/viewer"></iframe>`;
+    const html = page(`<main>${embed}<aside><p>${lead} <a href="/more">Full story</a>
+      <script>TRACKER</script></p></aside></main>`, head);
+    const r = await defuddleHtml(html, "https://example.com/scene");
+    expect(r.xhtml).toContain("https://example.com/more");
+    expect(r.markdown).toContain("Full story");
+    expect(r.markdown).not.toContain("TRACKER");
+    expectWellFormed(r.xhtml);
+    const shell = await defuddleHtml(page(embed, head), "https://example.com/scene");
+    expect(hasContent(shell)).toBe(false);
+    expect(shell.markdown).toBe("");
+  });
 });
 
 describe("textPostArticle", () => {
@@ -222,6 +295,22 @@ describe("hasContent", () => {
   // Zero words but real images is a comic or a photo essay, not a failure.
   test("accepts image-only content despite a zero word count", () => {
     expect(hasContent(parsed({ xhtml: '<p><img src="https://x/a.png"/></p>' }))).toBe(true);
+    expect(hasContent(parsed({ xhtml: '<img alt="missing" />' }))).toBe(false);
+  });
+
+  test("rejects app shells and subscription lists but preserves short real posts", () => {
+    for (const xhtml of [
+      "<p>wasmdroid: loading…</p>",
+      "You need to enable JavaScript to run this app.",
+      `You signed in with another tab or window. <a>Reload</a> to refresh your session.
+       You switched accounts on another tab or window. Reload to refresh your session.
+       <p>Dismiss alert</p>`,
+      `<ul><li>Global news &#x26; analysis</li><li>FirstFT: the day's biggest stories</li>
+       <li>FT Digital Edition: our digitised print edition</li></ul>`,
+    ]) {
+      expect(hasContent(parsed({ xhtml }))).toBe(false);
+    }
+    expect(hasContent(parsed({ xhtml: "<p>Loading… is a poor progress indicator.</p>" }))).toBe(true);
   });
 
   test("accepts text even when defuddle reported no word count", () => {

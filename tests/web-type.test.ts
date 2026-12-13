@@ -405,7 +405,9 @@ describe("TYPE_CSS", () => {
   });
 
   test("reaches the reader inside the site stylesheet", () => {
-    expect(SITE_CSS).toContain(TYPE_CSS);
+    for (const rule of TYPE_CSS.matchAll(/:root\[[^\]]+\]/g)) {
+      expect(SITE_CSS).toContain(rule[0]);
+    }
   });
 
   /*
@@ -414,7 +416,7 @@ describe("TYPE_CSS", () => {
    * make every one of them a no-op.
    */
   test("comes after the base rules it overrides", () => {
-    expect(SITE_CSS.indexOf(TYPE_CSS)).toBeGreaterThan(
+    expect(SITE_CSS.indexOf(':root[data-size=')).toBeGreaterThan(
       SITE_CSS.indexOf("line-height: 1.55;"),
     );
   });

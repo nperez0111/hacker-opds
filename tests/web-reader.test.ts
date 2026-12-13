@@ -195,7 +195,27 @@ describe("reading position", () => {
   test.each(["#comments", "#c2", "#top"])("fragment %s takes priority over automatic resume", (hash) => {
     const p = page({ markup: reading, hash, data: stored({ position: { y: 700, closed: ["c2"] } }) });
     expect(p.scrolls).toEqual([]);
-    expect((p.document.getElementById("c2") as any).open).toBe(true);
+    // Section links preserve the folded tree; direct links reveal the target.
+    expect((p.document.getElementById("c2") as any).open).toBe(hash === "#c2");
+  });
+
+  test("bulk folding and skimming preserve manually closed replies across visits", () => {
+    const markup = `<header data-reading-story="1"></header><section class="comments">
+      <button data-fold hidden></button><button data-replies hidden></button>
+      <div class="thread"><details class="comment" id="c1" open><div class="kids">
+        <details class="comment" id="c2"></details></div></details></div>
+      <div class="thread"><details class="comment" id="c3" open></details></div></section>`;
+    const p = page({ markup });
+    p.click("[data-fold]");
+    p.fire("pagehide");
+    expect(p.state().position.closed).toEqual(["c1", "c2", "c3"]);
+    p.click("[data-fold]");
+    p.click("[data-replies]");
+    const next = page({ markup, hash: "#comments", data: p.data });
+    expect(next.document.querySelector(".kids")!.hasAttribute("hidden")).toBe(true);
+    next.click("[data-replies]");
+    expect(next.document.querySelector(".kids")!.hasAttribute("hidden")).toBe(false);
+    expect(next.state().position.closed).toEqual(["c2"]);
   });
 
   test("history traversal leaves scroll restoration to the browser", () => {

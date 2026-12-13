@@ -34,7 +34,7 @@ import { nitro } from "nitro/vite";
  * lost is portability across platforms, which for a native addon was never
  * available in the first place.
  */
-const RUNTIME_EXTERNALS = ["@resvg/resvg-js", "turndown"];
+const RUNTIME_EXTERNALS = ["@resvg/resvg-js", "turndown", "playwright-core"];
 
 function externalRuntimeDeps(): Plugin {
   return {
