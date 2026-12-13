@@ -115,10 +115,12 @@ TZ=America/New_York docker compose up -d
 
 The browser service runs the Playwright driver. Each uncached external story
 gets a fresh headless Chromium process, one at a time, closed after rendering.
-The browser has no archive mount or published port. Keep the image and `npx`
-versions in Compose aligned with `playwright-core` in `package.json`. The
-driver needs npm access on first startup. Update the Portainer stack definition
-when upgrading from a single-container deployment.
+The browser has no archive mount or published port. `Dockerfile.browser` installs
+the driver pinned in `package.json` and its matching Chromium headless shell
+at build time. Startup requires no npm downloads. The browser image uses the
+same registry package as the reader with a `browser-` tag prefix (`browser-main`
+alongside `main`). Update the Portainer stack from `docker-compose.yml` when
+switching from the full Playwright image; remove the old user and command overrides.
 
 The reader runs as a non-root
 user, stores everything under `/data`, and ships a healthcheck that reads

@@ -12,14 +12,12 @@
 # Algolia's ranking of a day cannot be reconstructed after the fact.
 
 services:
-  # Match playwright-core in package.json. Only the driver stays up between
+  # Built from Dockerfile.browser. Only the driver stays up between
   # scrapes. No published port, application credentials or archive mount.
   browser:
-    image: mcr.microsoft.com/playwright:v1.66.0-noble
-    user: pwuser
+    image: ghcr.io/nperez0111/hacker-opds:browser-main
     init: true
     restart: unless-stopped
-    command: ["npx", "-y", "playwright@1.66.0", "run-server", "--host", "0.0.0.0", "--port", "3000", "--allowed-hosts", "browser:3000", "--max-clients", "1"]
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-H", "Host: browser:3000", "http://127.0.0.1:3000/"]
       interval: 10s

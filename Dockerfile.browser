@@ -1,0 +1,22 @@
+FROM node:24-bookworm-slim
+WORKDIR /opt/browser
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browser/browsers
+
+# Headless shell needs neither a display server nor the full desktop browser.
+# Keep the driver and browser revision in sync with the reader's exact pin.
+COPY package.json /tmp/reader.json
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       ca-certificates curl fonts-liberation libasound2 libatk-bridge2.0-0 \
+       libatk1.0-0 libatspi2.0-0 libcairo2 libcups2 libdbus-1-3 libdrm2 \
+       libgbm1 libglib2.0-0 libnspr4 libnss3 libpango-1.0-0 libx11-6 \
+       libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 \
+       libxrandr2 \
+    && rm -rf /var/lib/apt/lists/* \
+    && version="$(node -p "require('/tmp/reader.json').dependencies['playwright-core']")" \
+    && npm install --no-audit --no-fund --ignore-scripts "playwright-core@$version" \
+    && node node_modules/playwright-core/cli.js install --only-shell chromium \
+    && rm -rf /root/.npm
+
+USER node
+CMD ["node", "node_modules/playwright-core/cli.js", "run-server", "--host", "0.0.0.0", "--port", "3000", "--allowed-hosts", "browser:3000", "--max-clients", "1"]
