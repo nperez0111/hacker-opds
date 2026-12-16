@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS articles (
   markdown    TEXT,
   error_code  TEXT
 );
+CREATE INDEX IF NOT EXISTS idx_articles_state ON articles(state);
 
 CREATE TABLE IF NOT EXISTS comments (
   id           INTEGER PRIMARY KEY,      -- HN item id
@@ -138,6 +139,7 @@ CREATE TABLE IF NOT EXISTS builds (
   error       TEXT,
   PRIMARY KEY (kind, build_key)
 );
+CREATE INDEX IF NOT EXISTS idx_builds_state ON builds(state);
 
 -- Plain (non-external-content) FTS5: the index spans stories.title and
 -- articles.markdown, so there is no single content table to mirror.

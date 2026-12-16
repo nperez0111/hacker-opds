@@ -1,10 +1,10 @@
 import { defineHandler } from "nitro/h3";
-import { getEditionStories, listEditions, today } from "~/core/edition";
+import { editionExists, getEditionStories, today } from "~/core/edition";
 import { Shell, pageAttrs } from "~/web/layout";
 import { readPreferences } from "~/web/settings";
 import { longDate } from "~/web/format";
 import { rssEditionPath } from "~/rss/channel";
-import { estimateEditionSave } from "~/web/size";
+import { editionPage } from "~/web/edition-cache";
 import { EditionView, NotFoundView } from "~/web/views";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -22,7 +22,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export default defineHandler((event) => {
   const prefs = readPreferences(event);
   const date = event.context.params?.date ?? "";
-  const known = DATE.test(date) && listEditions(1000).some((e) => e.date === date);
+  const known = DATE.test(date) && editionExists(date);
 
   if (!known) {
     return (
@@ -34,25 +34,28 @@ export default defineHandler((event) => {
     );
   }
 
-  const stories = getEditionStories(date);
-  return (
-    <html
-      {...pageAttrs({ prefs, cacheControl: "public, max-age=86400" })}
-    >
-      <Shell
-        title={longDate(date)}
-        prefs={prefs}
-        path="/archive"
-        description={`The top ${stories.length} Hacker News stories of ${longDate(date)}.`}
-        feed={{ href: rssEditionPath(date), title: `Hacker News \u2014 ${longDate(date)}` }}
+  const day = today();
+  return editionPage(`/archive/${date}`, day, prefs, (saveSize) => {
+    const stories = getEditionStories(date);
+    return (
+      <html
+        {...pageAttrs({ prefs, cacheControl: "public, max-age=86400" })}
       >
-        <EditionView
-          date={date}
-          today={today()}
-          stories={stories}
-          save={estimateEditionSave(date)}
-        />
-      </Shell>
-    </html>
-  );
+        <Shell
+          title={longDate(date)}
+          prefs={prefs}
+          path="/archive"
+          description={`The top ${stories.length} Hacker News stories of ${longDate(date)}.`}
+          feed={{ href: rssEditionPath(date), title: `Hacker News \u2014 ${longDate(date)}` }}
+        >
+          <EditionView
+            date={date}
+            today={day}
+            stories={stories}
+            save={saveSize(date)}
+          />
+        </Shell>
+      </html>
+    );
+  });
 });

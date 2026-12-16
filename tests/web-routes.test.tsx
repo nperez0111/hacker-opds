@@ -35,6 +35,7 @@ import themeRoute from "../server/routes/theme";
 import offlineRoute from "../server/routes/offline";
 import savedRoute from "../server/routes/saved";
 import indexRoute from "../server/routes/index";
+import healthRoute from "../server/routes/healthz";
 import archiveIndexRoute from "../server/routes/archive/index";
 import archiveDateRoute from "../server/routes/archive/[date]";
 import storyRoute from "../server/routes/story/[id]";
@@ -402,7 +403,36 @@ describe("GET /offline", () => {
   });
 });
 
+test("health probes only include archive counts when requested", async () => {
+  const probe = await (await call(healthRoute, event("/healthz"))).json();
+  expect(probe.status).toBe("ok");
+  expect(probe).not.toHaveProperty("articles");
+  expect(probe).not.toHaveProperty("builds");
+  const detail = await (await call(healthRoute, event("/healthz?details=1"))).json();
+  expect(detail.editions).toBe(0);
+  expect(detail.builds.ready).toBe(0);
+});
+
 describe("GET /", () => {
+  test("reuses edition HTML without mixing preferences or hiding an incoming edition", async () => {
+    const load = (cookie?: string) => call(indexRoute, event("/", { cookie }));
+    const older = shiftDate(today(), -2);
+    seedEdition(older);
+    seedStory({ id: 1, edition_date: older, title: "Previous edition" });
+    const first = await load("theme=dark");
+    const html = await first.text();
+    expect(html).toContain("Previous edition");
+    expect(html).toContain('data-theme="dark"');
+    expect((await (await load("theme=ink")).text())).toContain('data-theme="ink"');
+    const repeat = await load("theme=dark");
+    expect(repeat.headers.get("vary")).toContain("Cookie");
+    expect(await repeat.text()).toBe(html);
+    const date = shiftDate(today(), -1);
+    seedEdition(date);
+    seedStory({ id: 2, edition_date: date, title: "Fresh edition" });
+    expect(await (await load("theme=dark")).text()).toContain("Fresh edition");
+  });
+
   test("serves an empty state with 200 before the first edition", async () => {
     const res = await call(indexRoute, event("/"));
     expect(res.status).toBe(200);

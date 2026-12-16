@@ -156,10 +156,8 @@ export interface EditionSaveSize {
  *
  * Two correlated subqueries rather than a join onto a grouped `comments`: the
  * grouped form aggregates the whole 49,000-row table to answer a question
- * about thirty stories. Measured on the real database this runs in 3-8 ms for
- * an edition, which is affordable on a page whose render is already dominated
- * by thirty rows of markup, and cheap enough not to need a memo cache that
- * would then have to be invalidated when the prewarm task adds comments.
+ * about thirty stories. Reading those bodies from cold storage is expensive;
+ * the edition cache shares the result across all reading preferences.
  */
 export function estimateEditionSave(date: string): EditionSaveSize {
   const rows = getDb()

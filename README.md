@@ -195,7 +195,8 @@ bun run start
 | `/epub/story/{id}.epub` | One story |
 | `/epub/edition/{date}.epub` | The whole day |
 | `/cover/story/{id}.png`, `/cover/edition/{date}.png` | Generated covers |
-| `/healthz` | JSON health report |
+| `/healthz` | Process identity and a lightweight database check |
+| `/healthz?details=1` | Also count editions, stories, articles and builds |
 | `/robots.txt` | Disallows everything — see below |
 
 ## Configuration

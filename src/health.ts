@@ -82,7 +82,7 @@ export function resetGitShaForTests(): void {
   gitCache = undefined;
 }
 
-export interface HealthReport {
+interface HealthSummary {
   status: "ok" | "degraded";
   startedAt: string;
   uptimeMs: number;
@@ -90,11 +90,14 @@ export interface HealthReport {
   git: string | null;
   gitShort: string | null;
   pid: number;
+  error?: string;
+}
+
+export interface HealthReport extends HealthSummary {
   editions: number;
   stories: number;
   articles: number;
   builds: { ready: number; failed: number; building: number };
-  error?: string;
 }
 
 /**
@@ -108,7 +111,9 @@ export interface HealthReport {
  * endpoint's job is to report state, and a 500 with a stack trace tells a
  * monitoring system less than a 200 saying precisely which part is broken.
  */
-export function healthReport(): HealthReport {
+export function healthReport(details?: true): HealthReport;
+export function healthReport(details: boolean): HealthSummary;
+export function healthReport(details = true): HealthSummary | HealthReport {
   const sha = gitSha();
   const base = {
     startedAt: STARTED_AT.toISOString(),
@@ -121,6 +126,11 @@ export function healthReport(): HealthReport {
 
   try {
     const db = getDb();
+    if (!details) {
+      // Touch one index entry at most. A new, empty archive is healthy too.
+      db.query("SELECT 1 FROM editions LIMIT 1").get();
+      return { status: "ok", ...base };
+    }
     const one = (sql: string) => db.query<{ n: number }, []>(sql).get()?.n ?? 0;
     return {
       status: "ok",
@@ -135,6 +145,8 @@ export function healthReport(): HealthReport {
       },
     };
   } catch (error) {
+    const message = (error as Error)?.message ?? String(error);
+    if (!details) return { status: "degraded", ...base, error: message };
     return {
       status: "degraded",
       ...base,
@@ -142,7 +154,7 @@ export function healthReport(): HealthReport {
       stories: 0,
       articles: 0,
       builds: { ready: 0, failed: 0, building: 0 },
-      error: (error as Error)?.message ?? String(error),
+      error: message,
     };
   }
 }

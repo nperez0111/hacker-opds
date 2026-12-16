@@ -3,6 +3,7 @@ import { archiveIndex, today } from "~/core/edition";
 import { Shell, pageAttrs } from "~/web/layout";
 import { readPreferences } from "~/web/settings";
 import { ArchiveView } from "~/web/views";
+import { editionPage } from "~/web/edition-cache";
 
 /**
  * `GET /archive` - every edition still inside the retention window.
@@ -13,9 +14,8 @@ import { ArchiveView } from "~/web/views";
  */
 export default defineHandler((event) => {
   const prefs = readPreferences(event);
-  const editions = archiveIndex();
-
-  return (
+  const day = today();
+  return editionPage("/archive", day, prefs, () => (
     <html {...pageAttrs({ prefs, cacheControl: "no-cache" })}>
       <Shell
         title="Archive"
@@ -23,8 +23,8 @@ export default defineHandler((event) => {
         path="/archive"
         description="Past daily editions of the top Hacker News stories."
       >
-        <ArchiveView editions={editions} today={today()} />
+        <ArchiveView editions={archiveIndex()} today={day} />
       </Shell>
     </html>
-  );
+  ));
 });

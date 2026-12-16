@@ -13,8 +13,9 @@ import { healthReport } from "~/health";
  * worse than none, because it reports the uptime of a process that may no
  * longer exist.
  */
-export default defineHandler(() => {
-  return new Response(`${JSON.stringify(healthReport(), null, 2)}\n`, {
+export default defineHandler((event) => {
+  const report = healthReport(event.url.searchParams.get("details") === "1");
+  return new Response(`${JSON.stringify(report, null, 2)}\n`, {
     status: 200,
     headers: {
       "content-type": "application/json; charset=utf-8",
