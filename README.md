@@ -42,34 +42,26 @@ the latest available edition with its actual date. Editions are kept for 90 days
 
 ### The catalogue
 
-Every book gets a generated cover: the headline set as large as it fits, the
-source domain, and a band carrying the date and the story's rank that day. They
-are pure black and white with no greys used as design elements, so the
-silhouette still reads in a 120-pixel grid cell on a greyscale panel.
-
-The first tile is the day's complete edition — all thirty stories in one file.
-
-![The OPDS catalogue in a desktop reader](docs/screenshots/opds-library-view.png)
+The first tile is the day's complete edition. Each story also has its own book.
+Both covers use the website's pixel mountains and orange sun, with dark type
+on ivory. Story headlines resize to fit.
 
 ### Inside a book
 
-Front matter carries the score, the submitter, the source and the word count,
-with the original article and the Hacker News thread linked and their URLs
-printed underneath — a book read offline should still tell you where it came
-from.
+In the daily edition, tap a headline to read the article or its comment count
+to go straight to the discussion. From the article, you can skip to the next
+story or return to your place in the contents.
 
-The table of contents lists the article, then every comment thread lettered from
-A, each labelled with its opening author, a snippet and how many replies it
-holds, so you can pick a thread without reading into it.
+Single-story books open with a reading time estimate, links to the original
+article and Hacker News, and previews of up to three of the busiest threads.
 
-![A story EPUB open in a reader](docs/screenshots/ereader-reading-view.png)
+![Browser preview of the daily cover, contents and single-story overview](docs/screenshots/epub-edition.png)
 
-The discussion follows the article in the same file. Depth is marked in each
-comment header, the submitter is highlighted wherever they reply, ages are
-relative to the story's own post time rather than to now, and Hacker News'
-`>` quoting convention is rendered as an actual quote.
+In the discussion, follow a reply back to its parent or move between threads.
+Comment headers show depth and flag the original submitter. Quoted passages
+are set apart from replies.
 
-![The comment tree inside the EPUB](docs/screenshots/ereader-comments-view.png)
+![Browser preview of a story cover, article and discussion](docs/screenshots/epub-reading.png)
 
 ### On the device
 

@@ -283,7 +283,7 @@ describe("composeEditionEpub", () => {
     const { text } = await openEpub(await composeEditionEpub(DATE, stories));
     const contents = await text("OEBPS/contents.xhtml");
 
-    expect(contents).toContain("412 points \u00b7 9 comments \u00b7 5 min");
+    expect(contents).toContain('412 points · <a href="s001-c.xhtml">9 comments</a> · <span class="time">5 min</span>');
     // The short spelling, matching the web rows rather than the front matter's
     // raw word count.
     expect(contents).not.toContain("min read");
@@ -296,8 +296,24 @@ describe("composeEditionEpub", () => {
     const { text } = await openEpub(await composeEditionEpub(DATE, stories));
     const contents = await text("OEBPS/contents.xhtml");
 
-    expect(contents).toContain("412 points \u00b7 9 comments<");
+    expect(contents).toContain('412 points · <a href="s001-c.xhtml">9 comments</a></span>');
     expect(contents).not.toContain("\u00b7 </span>");
+  });
+
+  test("links chapters by spine position even when ranks have gaps", async () => {
+    const stories = seedThreeStories();
+    const { text } = await openEpub(await composeEditionEpub(DATE, [stories[0]!, stories[2]!]));
+    const first = await text("OEBPS/s001.xhtml");
+    const discussion = await text("OEBPS/s001-c.xhtml");
+    const last = await text("OEBPS/s002.xhtml");
+    expect(first).toContain('href="s001-c.xhtml">Comments</a>');
+    expect(discussion).toContain('href="#thread-1"');
+    expect(discussion).toContain('id="thread-1"');
+    expect(discussion).toContain('href="s002.xhtml">Next story</a>');
+    expect(last).toContain('href="contents.xhtml#story-1"');
+    expect(await text("OEBPS/contents.xhtml")).toContain('id="story-1"');
+    expect(last).not.toContain("Next story");
+    expect(await text("OEBPS/s002-c.xhtml")).not.toContain("Next story");
   });
 
   test("orders the spine contents, then article and comments per story", async () => {

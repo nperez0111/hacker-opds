@@ -8,13 +8,8 @@
  *
  * ## What the design is for
  *
- * The target is a 6-inch greyscale panel with no backlight, often shown at
- * 120px wide in a grid. So: pure black on pure white, no greys, no gradients,
- * no photography, one typeface, and a silhouette (two solid bands top and
- * bottom, a keyline frame) that stays recognisable when the text is too small
- * to read. The type is Charis SIL, bold for the headline and regular for the
- * small print - the same face the website sets its body text in, so a book
- * looks like it came from this site.
+ * The site’s pixel panorama and warm palette carry through to the shelf.
+ * Dark text on paper and distinct ridge values survive greyscale conversion.
  *
  * ## How it is drawn
  *
@@ -54,6 +49,7 @@
  * replaced deterministically instead of falling back to a system face that
  * differs from machine to machine.
  */
+import { landscape } from "~/landscape";
 import { Resvg } from "@resvg/resvg-js";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 
@@ -146,15 +142,10 @@ export const COVER_HEIGHT = 1600;
 /** Width of the thumbnail OPDS advertises separately. */
 export const THUMB_WIDTH = 250;
 
-const FRAME = 24;
-const FRAME_STROKE = 6;
-const TOP_BAND = 170;
-const BOTTOM_BAND = 120;
-/** Left and right text margin inside the frame. */
 const PAD = 80;
 const TEXT_WIDTH = COVER_WIDTH - PAD * 2;
 
-const BLACK = "#000000";
+const BLACK = "#242322";
 const WHITE = "#ffffff";
 
 /* ------------------------------------------------------------------ */
@@ -167,7 +158,7 @@ const WHITE = "#ffffff";
  * Kerning is not in the measurement and resvg applies it, so a measured line is
  * a hair wider than the drawn one; the margin also absorbs the difference
  * between a rounded advance and a rasterised outline. Erring narrow costs a
- * point of type size, erring wide puts a headline through the frame.
+ * point of type size, erring wide puts a headline into the margin.
  */
 const FIT = 0.98;
 
@@ -188,7 +179,7 @@ const WEEKDAYS = [
  * installed. A run of undrawable characters collapses to a single replacement
  * mark, so a title in a script this font does not cover degrades to something
  * legibly incomplete rather than a row of empty boxes - and the domain, the
- * date and the bands still identify the book.
+ * date and rank still identify the book.
  */
 export function toDrawable(text: string, metrics: FontMetrics): string {
   const mark = metrics.has(0xfffd) ? "\ufffd" : "?";
@@ -344,67 +335,33 @@ function svgText(text: string, o: TextOpts): string {
   return `  <text ${attrs.join(" ")}>${xmlEscape(text)}</text>`;
 }
 
-function band(y: number, height: number): string {
-  return `  <rect x="${FRAME}" y="${y}" width="${COVER_WIDTH - FRAME * 2}" height="${height}" fill="${BLACK}"/>`;
-}
-
 function rule(y: number): string {
-  return `  <rect x="${PAD}" y="${y}" width="${TEXT_WIDTH}" height="5" fill="${BLACK}"/>`;
+  return `  <rect x="${PAD}" y="${y}" width="${TEXT_WIDTH}" height="4" fill="#bf4307"/>`;
 }
 
-/** Top of the white area between the bands. */
-const BODY_TOP = FRAME + TOP_BAND;
-/** Bottom of it. */
-const BODY_BOTTOM = COVER_HEIGHT - FRAME - BOTTOM_BAND;
-
-/**
- * `y0` that centres a block of `height` between the bands.
- *
- * Slightly above the true middle: a block placed at exactly 50% reads as
- * sagging, which is why book title pages have used an optical centre for five
- * centuries. The same 0.42 applies to both covers so they look like a set.
- */
+// Keep even a six-line title clear of the masthead and the skyline.
 function centreBlock(height: number): number {
-  return Math.round(BODY_TOP + (BODY_BOTTOM - BODY_TOP - height) * 0.42);
+  return Math.round(300 + (940 - height) / 2);
 }
 
-/**
- * The shell every cover shares: the page, the two bands, their labels and the
- * keyline.
- *
- * Everything sits inside the frame, including the bands, so the whole design is
- * one bordered block on a white page - which is what survives being shrunk to a
- * 120px thumbnail, long after the type has stopped being readable. The frame is
- * drawn last so it overprints the bands instead of being swallowed by them.
- */
-function shell(topLabel: string, bottom: string, body: string[], metrics: FontMetrics): string {
-  const inset = FRAME + FRAME_STROKE / 2;
+function shell(bottom: string, body: string[]): string {
+  const { stars, sun, birds, distant, near, foreground } = landscape;
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${COVER_WIDTH}" height="${COVER_HEIGHT}" viewBox="0 0 ${COVER_WIDTH} ${COVER_HEIGHT}">`,
-    `  <rect width="${COVER_WIDTH}" height="${COVER_HEIGHT}" fill="${WHITE}"/>`,
-    band(FRAME, TOP_BAND),
-    band(BODY_BOTTOM, BOTTOM_BAND),
-    svgText(topLabel, {
-      x: COVER_WIDTH / 2,
-      y: FRAME + TOP_BAND / 2 + 20,
-      size: 54,
-      fill: WHITE,
-      anchor: "middle",
-      tracking: 12,
-    }),
+    `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1600" viewBox="0 0 1000 1600">`,
+    `<rect width="1000" height="1600" fill="#fcfbf7"/>`,
+    `<rect x="80" y="80" width="106" height="106" rx="18" fill="#e9550b"/>`,
+    svgText("Y", { x: 133, y: 161, size: 78, anchor: "middle", fill: WHITE }),
+    svgText("Hacker News Daily", { x: 216, y: 159, size: 72 }),
+    rule(260),
     ...body,
-    svgText(truncateToWidth(bottom, metrics, 40, TEXT_WIDTH), {
-      x: COVER_WIDTH / 2,
-      y: BODY_BOTTOM + BOTTOM_BAND / 2 + 14,
-      size: 40,
-      fill: WHITE,
-      anchor: "middle",
-      weight: 400,
-      tracking: 4,
-    }),
-    `  <rect x="${inset}" y="${inset}" width="${COVER_WIDTH - inset * 2}" height="${COVER_HEIGHT - inset * 2}" fill="none" stroke="${BLACK}" stroke-width="${FRAME_STROKE}"/>`,
-    `</svg>`,
-    ``,
+    svgText(bottom, { x: PAD, y: 1300, size: 43, tracking: 4, fill: "#a33606" }),
+    `<g transform="translate(0 1315) scale(5)" shape-rendering="crispEdges">`,
+    `<path fill="#bf4307" d="${stars}${birds}"/>`,
+    `<path fill="#ff803b" d="${sun}"/>`,
+    `<path fill="#ffc290" d="${distant}"/>`,
+    `<path fill="#f38140" d="${near}"/>`,
+    `<path fill="#943d1c" d="${foreground}"/>`,
+    `</g></svg>`,
   ].join("\n");
 }
 
@@ -462,12 +419,7 @@ export function storyCoverSvg(story: StoryRow): string {
     }),
   );
 
-  return shell(
-    "HACKER NEWS",
-    `${story.edition_date}   \u00b7   No. ${story.rank}`,
-    body,
-    regular,
-  );
+  return shell(`${story.edition_date}   ·   No. ${story.rank}`, body);
 }
 
 /**
@@ -477,7 +429,6 @@ export function storyCoverSvg(story: StoryRow): string {
  */
 export function editionCoverSvg(date: string, storyCount: number): string {
   const bold = loadFace(BOLD_FACE).metrics;
-  const regular = loadFace(REGULAR_FACE).metrics;
 
   // Names come from a table rather than from Intl: a locale-dependent month
   // name would make the bytes differ between hosts.
@@ -543,7 +494,7 @@ export function editionCoverSvg(date: string, storyCount: number): string {
     }),
   );
 
-  return shell("HACKER NEWS", "COMPLETE EDITION", body, regular);
+  return shell("COMPLETE EDITION", body);
 }
 
 /* ------------------------------------------------------------------ */
@@ -557,12 +508,7 @@ export function editionCoverSvg(date: string, storyCount: number): string {
  * guarantee: with it off, a family this document does not ship simply does not
  * render, so a cover can never quietly pick up a host font.
  *
- * resvg hands back 8-bit RGBA, which for a two-colour drawing is three channels
- * of nothing: 98 KB for a full-size cover. Requantising to a palette costs one
- * pass and takes the same image to 33 KB, which is a third of the bytes an
- * e-reader pulls over its radio for a cover it is going to display in
- * greyscale anyway. The pass is deterministic and it happens once, before the
- * result is cached.
+ * Quantise the flat artwork to a palette to keep the embedded PNG small.
  */
 export async function rasteriseCover(
   svg: string,
@@ -580,7 +526,6 @@ export async function rasteriseCover(
     .asPng();
 
   const out = await new Bun.Image(rgba)
-    .modulate({ saturation: 0 })
     .png({ palette: true, compressionLevel: 9 })
     .toBuffer();
   return new Uint8Array(out);

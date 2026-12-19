@@ -40,15 +40,15 @@ import { editionCover } from "~/epub/cover";
 import { embedImages } from "~/epub/images";
 import { buildEpub, type EpubResource, type EpubTocEntry } from "~/epub/package";
 import {
-  renderDigestArticle,
+  renderArticle,
   renderDigestContents,
   renderStoryComments,
   snippet,
   type DigestEntry,
+  type DigestLinks,
 } from "~/epub/render";
 import { EPUB_CSS, EPUB_CSS_HREF, EPUB_CSS_ID } from "~/epub/styles";
 import { errFields, log } from "~/log";
-import { readingTime } from "~/web/format";
 import {
   artifactUsable,
   clearBuild,
@@ -105,6 +105,7 @@ export function editionClock(stories: StoryRow[], date: string): Date {
 }
 
 interface Chapter {
+  links: DigestLinks;
   story: StoryRow;
   index: number;
   article: ArticleRecord;
@@ -126,6 +127,7 @@ interface Chapter {
 async function chapter(
   story: StoryRow,
   index: number,
+  count: number,
   maxWaitMs: number | undefined,
 ): Promise<Chapter> {
   const cfg = config();
@@ -137,13 +139,20 @@ async function chapter(
   // No story id is passed to `embedImages`: that would rewrite the story's
   // asset links, and this book is not the owner of them. The per-story build
   // is, and it has already recorded the same set.
-  const art = await embedImages(renderDigestArticle(story, article));
+  const links = {
+    article: articleHref(index),
+    comments: commentsHref(index),
+    contents: `contents.xhtml#story-${index}`,
+    next: index + 1 < count ? articleHref(index + 1) : undefined,
+  };
+  const art = await embedImages(renderArticle(story, article, { digest: links }));
 
   const threads = groupThreads(getComments(story.id));
   const capped = threads.slice(0, cfg.digestThreadsPerStory);
 
   return {
     story,
+    links,
     index,
     article,
     articleXhtml: art.xhtml,
@@ -152,6 +161,7 @@ async function chapter(
       indentMaxDepth: cfg.commentIndentMaxDepth,
       maxDepth: cfg.digestCommentMaxDepth,
       total: threads.length,
+      digest: links,
     }),
   };
 }
@@ -169,7 +179,7 @@ export async function composeEditionEpub(
   // is what this is waiting on; when everything is cached it is irrelevant.
   const limit = limitConcurrency(cfg.fetchConcurrency);
   const chapters = await Promise.all(
-    stories.map((story, index) => limit(() => chapter(story, index, maxWaitMs))),
+    stories.map((story, index) => limit(() => chapter(story, index, stories.length, maxWaitMs))),
   );
   // `Promise.all` preserves input order, so chapters are in rank order and the
   // manifest, the spine and the zip entries do not depend on completion order.
@@ -182,25 +192,9 @@ export async function composeEditionEpub(
   ];
 
   const contents: DigestEntry[] = chapters.map((c) => ({
-    href: articleHref(c.index),
-    rank: c.story.rank,
-    title: c.story.title,
-    /*
-     * The reading time is the one fact here a reader cannot get any other way.
-     * A digest is thirty articles behind one cover with no scrollbar to judge
-     * them by, so the question this page is being asked is "which of these do I
-     * have time for", and the answer is not in the points or the comment count.
-     * It is omitted rather than zeroed when extraction produced too little text
-     * to trust, which is the same rule the web rows use.
-     */
-    facts: [
-      c.story.domain ?? "news.ycombinator.com",
-      `${c.story.points} points`,
-      `${c.story.num_comments} comments`,
-      readingTime(c.article.word_count, "short"),
-    ]
-      .filter((part): part is string => Boolean(part))
-      .join(" \u00b7 "),
+    links: c.links,
+    story: c.story,
+    words: c.article.word_count,
   }));
 
   resources.push({
@@ -217,8 +211,7 @@ export async function composeEditionEpub(
   const seenImages = new Set<string>();
 
   for (const c of chapters) {
-    const article = articleHref(c.index);
-    const comments = commentsHref(c.index);
+    const { article, comments } = c.links;
 
     resources.push({
       id: `s${c.index}`,

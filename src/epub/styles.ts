@@ -5,8 +5,7 @@
  * survives Rolldown bundling unconditionally, and is testable outside Nitro.
  *
  * Constraints this is written against:
- *  - E-ink is greyscale. Colour carries no information, so everything is
- *    expressed in black/grey/white and still reads correctly on paper-white.
+ *  - Colour is an accent only; links, weights and rules survive greyscale.
  *  - Readers (KOReader, Kobo, Boox) routinely override font-family, font-size
  *    and line-height. Nothing here should *depend* on those winning, so layout
  *    is driven by margins/borders instead.
@@ -18,7 +17,9 @@
 export const EPUB_CSS = `@charset "utf-8";
 
 body {
-  margin: 0 5%;
+  margin: 0.9em 5%;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
   padding: 0;
   line-height: 1.5;
   text-align: left;
@@ -55,80 +56,101 @@ hr {
   height: 0;
 }
 
-/* ---------- front matter ---------- */
-
-.frontmatter {
-  margin: 1em 0 2em;
-}
-
-.frontmatter .title {
-  font-size: 1.4em;
+/* Use the reader’s own typeface for prose and a separate voice for controls. */
+.brand {
+  font-size: 1.24em;
   font-weight: bold;
-  line-height: 1.25;
-  margin: 0 0 0.5em;
+  border-bottom: 1px solid #aaa;
+  padding-bottom: 0.65em;
+  margin-bottom: 1em;
 }
-
-.frontmatter .meta {
-  font-size: 0.85em;
-  color: #555;
-  margin: 0 0 0.3em;
+.mark {
+  display: inline-block;
+  font-family: sans-serif;
+  background: #d34b09;
+  color: white;
+  text-align: center;
+  line-height: 1.45;
+  width: 1.45em;
+  border-radius: 0.22em;
+  margin-right: 0.2em;
 }
-
-.frontmatter .links {
-  font-size: 0.85em;
-  margin-top: 1em;
-  word-wrap: break-word;
-  overflow-wrap: break-word;
+.title {
+  font-size: 1.75em;
+  line-height: 1.16;
+  margin: 0 0 0.35em;
+  hyphens: none;
 }
-
-/* ---------- digest ---------- */
-
-/*
- * The digest's contents page. A numbered list with the rank set as the marker
- * would leave the reader guessing whether 12 means position or item count, so
- * the rank is printed explicitly and the list's own numbering is suppressed.
- */
-
+.kicker, .thread-head, .rank, .lvl {
+  font-family: monospace;
+  color: #b23e07;
+  font-weight: bold;
+}
+.kicker, .thread-head {
+  font-size: 0.88em;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  margin: 1em 0 0.55em;
+  page-break-after: avoid;
+}
+.meta, .sources, .chead, .actions {
+  font-family: sans-serif;
+  font-size: 0.82em;
+  line-height: 1.5;
+  margin: 0.3em 0;
+}
+.actions {
+  margin: 0.8em 0 1.2em;
+  page-break-inside: avoid;
+}
+.actions a {
+  display: inline-block;
+  border: 1px solid #999;
+  border-radius: 0.42em;
+  margin: 0.15em 0.27em 0.15em 0;
+  padding: 0.5em 0.76em;
+  text-decoration: none;
+  font-weight: bold;
+}
+.actions a:first-child {
+  background: #242322;
+  border-color: #242322;
+  color: white;
+}
+.frontmatter { margin-bottom: 1.6em; }
+.end {
+  margin-top: 1.5em;
+  border-top: 2px solid #b23e07;
+  page-break-inside: avoid;
+}
+.toc-item .meta a, .time { white-space: nowrap; }
 .toc {
   list-style: none;
-  margin: 0;
+  margin: 1em 0;
   padding: 0;
 }
-
-.toc-item {
-  margin: 0 0 0.7em;
+.toc-item, .preview {
+  margin: 0;
+  border-top: 1px solid #bbb;
+  padding: 0.8em 0;
   page-break-inside: avoid;
   break-inside: avoid;
+  line-height: 1.3;
 }
-
-.toc-item .lvl {
+.toc-item { padding-left: 2em; }
+.headline, .preview a {
+  display: block;
+  font-size: 1.08em;
+  text-decoration: none;
   font-weight: bold;
-  /* A fixed inline-block width keeps single and double digit ranks on the same
-     left edge without a table. */
+}
+.rank {
   display: inline-block;
-  min-width: 1.6em;
+  width: 2em;
+  margin-left: -2em;
+  font-size: 0.92em;
 }
-
-.toc-item .meta {
-  font-size: 0.8em;
-  color: #555;
-}
-
-/*
- * Per-story header in the digest, where there is no separate title page. A rule
- * underneath is enough to separate it from the article heading that follows.
- */
-.storyhead {
-  border-bottom: 1px solid #999;
-  margin: 0 0 0.6em;
-  padding-bottom: 0.3em;
-}
-
-.storyhead .meta {
-  font-size: 0.8em;
-  color: #555;
-  margin: 0 0 0.2em;
-}
+.toc-item .meta { font-size: 0.78em; }
 
 /* ---------- article body ---------- */
 
@@ -182,7 +204,6 @@ figure {
 
 figcaption {
   font-size: 0.8em;
-  color: #555;
   margin-top: 0.3em;
 }
 
@@ -228,55 +249,28 @@ li {
 
 /* ---------- comments ---------- */
 
-/*
- * Nesting is shown with a hairline rule rather than whitespace so deep threads
- * do not lose usable line width. Depth beyond .d4 renders flush; the true depth
- * is still printed in the header line, so no information is lost.
- */
-
-.comment {
-  margin: 0 0 0.9em;
-  page-break-inside: auto;
+.comment { margin: 0 0 1.25em; }
+.chead {
+  margin: 0 0 0.4em;
+  page-break-after: avoid;
+  break-after: avoid;
 }
-
-.comment > .chead {
-  font-size: 0.75em;
-  color: #555;
-  margin: 0 0 0.25em;
-  line-height: 1.3;
-}
-
-/*
- * The depth marker leads the header line and is bold. Once the indent step is
- * small enough to be ambiguous at a glance, the number is what you actually
- * read to place a comment in the tree, so it should be the first thing on the
- * line rather than trailing behind the author and age. Darker than the rest of
- * the header so it separates without needing a larger size.
- */
-.comment > .chead .lvl {
-  font-weight: bold;
-  color: #222;
-}
-
-.comment > .cbody p {
-  margin: 0 0 0.5em;
-}
-
-.comment > .cbody p:last-child {
-  margin-bottom: 0;
-}
+.who { font-weight: bold; text-decoration: none; font-size: 1.08em; }
+.op { color: #b23e07; }
+.cbody p { margin: 0 0 0.55em; }
+.cbody p:last-child { margin-bottom: 0; }
 
 /*
  * HN quotes. Users prefix a line with a > marker and the site renders it as an
  * ordinary paragraph, so quoted text and the reply to it look identical.
  *
- * Grey text plus a heavier left bar separates the two. The bar is 3px where
+ * Italic text plus a heavier left bar separates the two. The bar is 3px where
  * the nesting rules below are 1px, so the two never read as the same thing,
  * and the effect survives on panels that dither a background fill into mush.
  */
 .comment > .cbody p.quote {
-  color: #555;
-  border-left: 3px solid #bbb;
+  font-style: italic;
+  border-left: 3px solid #b23e07;
   padding-left: 0.6em;
   margin-left: 0;
 }
@@ -302,19 +296,17 @@ li {
 .d4 { border-left: 1px solid #999; padding-left: 0.45em; margin-left: 1.35em; }
 .d5 { border-left: 1px solid #999; padding-left: 0.45em; margin-left: 1.8em; }
 
-/* depth > COMMENT_INDENT_MAX_DEPTH: flush, depth shown in the header only */
-.dx { border-left: 1px solid #ccc; padding-left: 0.45em; margin-left: 1.8em; }
-
+/* Cap the indent, not the visible level number. */
+.dx { border-left: 1px solid #999; padding-left: 0.45em; margin-left: 1.8em; }
 .thread-head {
-  font-size: 0.8em;
-  color: #555;
-  border-bottom: 1px solid #999;
-  padding-bottom: 0.3em;
-  margin: 0 0 1em;
+  border-top: 2px solid;
+  padding-top: 0.65em;
+  margin-bottom: 1em;
 }
-
-.op {
-  font-weight: bold;
+.thread-head a {
+  font-family: sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
 }
 `;
 

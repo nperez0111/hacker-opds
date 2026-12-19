@@ -192,6 +192,7 @@ describe("composeStoryEpub - text post with no comments", () => {
     const { names, text } = await openEpub(await composeStoryEpub(story));
 
     expect(names).toContain("OEBPS/comments.xhtml");
+    expect(await text("OEBPS/article.xhtml")).toContain('href="comments.xhtml"');
     expect(names.some((n) => n.startsWith("OEBPS/thread-"))).toBe(false);
     expectWellFormed(await text("OEBPS/comments.xhtml"), "comments.xhtml");
   });
@@ -385,10 +386,17 @@ describe("composeStoryEpub - with comments", () => {
     expect(first).toContain("L1"); // the reply's depth marker
     expect(first).toContain('id="c1"');
     expect(first).toContain('id="c2"');
+    expect(first).toContain('href="#c1">to alice</a>');
+    expect(first).toContain('href="thread-001.xhtml">Next thread</a>');
+    const front = await text("OEBPS/frontmatter.xhtml");
+    expect(front).toContain('href="thread-001.xhtml">B · carol:');
+    expect(await text("OEBPS/article.xhtml")).toContain('href="thread-000.xhtml"');
 
     const second = await text("OEBPS/thread-001.xhtml");
     expect(second).toContain("carol");
     expect(second).not.toContain("alice");
+    expect(second).toContain('href="thread-000.xhtml">Previous thread</a>');
+    expect(second).not.toContain("Next thread");
   });
 
   test("omits flagged comments entirely", async () => {

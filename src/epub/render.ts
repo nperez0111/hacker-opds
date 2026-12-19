@@ -15,13 +15,15 @@ import type { StoryRow } from "~/core/edition";
 import type { CommentRow } from "~/core/comments";
 import type { ArticleRecord } from "~/core/extract";
 import { toXhtmlFragment, xhtmlDocument, xmlEscape } from "~/epub/xhtml";
+import { longDate, readingTime, plural } from "~/web/format";
 import { EPUB_CSS_HREF } from "~/epub/styles";
 
 const HN_ITEM = "https://news.ycombinator.com/item?id=";
 
 export interface RenderOptions {
-  /** Depths beyond this render flush left; the true depth stays in the header. */
+  /** Depths beyond this keep the same indent; the true depth stays in the header. */
   indentMaxDepth?: number;
+  nextThread?: string;
   /** Cap on rendered depth per thread. Deeper comments are omitted (digest use). */
   maxDepth?: number;
 }
@@ -114,33 +116,59 @@ export function articleErrorText(code: string | null | undefined): string {
 /* front matter                                                        */
 /* ------------------------------------------------------------------ */
 
-export function renderFrontMatter(story: StoryRow, article: ArticleRecord | null): string {
-  const meta: string[] = [];
-  meta.push(
-    `<p class="meta">${story.points} points \u00b7 ${story.num_comments} comments` +
-      (story.author ? ` \u00b7 submitted by ${xmlEscape(story.author)}` : "") +
-      `</p>`,
-  );
-  meta.push(`<p class="meta">${xmlEscape(isoDate(story.created_at_i))}</p>`);
-  if (story.domain) meta.push(`<p class="meta">${xmlEscape(story.domain)}</p>`);
-  if (article && article.state === "ok" && article.word_count > 0) {
-    meta.push(`<p class="meta">${article.word_count} words</p>`);
-  }
+const masthead = `<p class="brand"><span class="mark">Y</span> Hacker News Daily</p>`;
 
-  const links: string[] = [];
-  if (story.url) {
-    links.push(`<p><a href="${xmlEscape(story.url)}">Original article</a><br />${xmlEscape(story.url)}</p>`);
-  }
-  const hn = `${HN_ITEM}${story.id}`;
-  links.push(`<p><a href="${xmlEscape(hn)}">Hacker News discussion</a><br />${xmlEscape(hn)}</p>`);
+function link(href: string, label: string): string {
+  return `<a href="${xmlEscape(href)}">${xmlEscape(label)}</a>`;
+}
 
-  const body =
-    `<section class="frontmatter" epub:type="titlepage">\n` +
-    `<h1 class="title">${xmlEscape(story.title)}</h1>\n` +
-    meta.join("\n") +
-    `\n<div class="links">\n${links.join("\n")}\n</div>\n` +
-    `</section>`;
+function actions(...items: string[]): string {
+  return `<p class="actions">${items.filter(Boolean).join(" ")}</p>`;
+}
 
+function sources(story: StoryRow): string {
+  const original = story.url ? `${link(story.url, "Original article")} · ` : "";
+  return `<p class="sources">Online: ${original}${link(HN_ITEM + story.id, "Hacker News discussion")}</p>`;
+}
+
+export function threadHref(index: number): string {
+  return `thread-${String(index).padStart(3, "0")}.xhtml`;
+}
+
+function commentsStart(count: number): string {
+  return count ? threadHref(0) : "comments.xhtml";
+}
+
+function hasText(article: ArticleRecord | null): article is ArticleRecord {
+  return article !== null && article.state !== "failed" && !!article.xhtml.trim();
+}
+
+export function renderFrontMatter(story: StoryRow, article: ArticleRecord | null, threads: CommentRow[][] = []): string {
+  const available = hasText(article);
+  const words = available ? article.word_count : 0;
+  const facts = [plural(story.points, "point"), plural(story.num_comments, "comment"),
+    words && plural(words, "word"), readingTime(words)].filter(Boolean).join(" · ");
+  const author = story.author ? `submitted by ${xmlEscape(story.author)} · ` : "";
+  const featured = threads.map((thread, index) => ({ thread, index }))
+    .sort((a, b) => b.thread.length - a.thread.length).slice(0, 3);
+  const body = [
+    `<section class="frontmatter" epub:type="titlepage">`,
+    masthead,
+    `<p class="kicker">No. ${story.rank} · ${xmlEscape(story.domain || "Hacker News")}</p>`,
+    `<h1 class="title">${xmlEscape(story.title)}</h1>`,
+    `<p class="meta">${facts}</p>`,
+    `<p class="meta">${author}${isoDate(story.created_at_i)}</p>`,
+    actions(
+      available ? link("article.xhtml", article.state === "text_post" ? "Read post" : "Read article") : "",
+      link(commentsStart(threads.length), "Comments"),
+    ),
+    sources(story),
+    `</section>`,
+    featured.length ? `<h2 class="kicker">Most active threads</h2>` : "",
+    ...featured.map(({ thread, index }) =>
+      `<p class="preview">${link(threadHref(index), threadTitle(thread, index))} ` +
+      `<span class="meta">${plural(thread.length, "comment")}</span></p>`),
+  ].join("\n");
   return xhtmlDocument(story.title, body, { cssHref: EPUB_CSS_HREF });
 }
 
@@ -199,72 +227,53 @@ export function bylineParts(...values: (string | null | undefined)[]): string[] 
   return out;
 }
 
-interface ArticleParts {
-  /** Document title: the extracted one when there is one. */
-  title: string;
-  /** Document language, when the extractor identified one. */
-  lang?: string;
-  /** The `<section>` element, ready to drop into a document body. */
-  body: string;
+export interface DigestLinks {
+  article: string;
+  comments: string;
+  contents: string;
+  next?: string;
 }
 
-/**
- * The article chapter's contents, without the surrounding document.
- *
- * Split out so the digest can put the same section under its own per-story
- * header rather than reimplementing the stub handling, the byline dedupe and
- * the duplicate-heading strip.
- */
-function articleParts(story: StoryRow, article: ArticleRecord | null): ArticleParts {
+function bookMenu(digest?: DigestLinks): string {
+  return digest ? link(digest.contents, "Contents") : link("frontmatter.xhtml", "Story details");
+}
+
+function articleStub(article: ArticleRecord | null): string {
+  const code = article?.error_code ?? "extraction_empty";
+  const reason = code === "interactive" ? "Interactive page" : "Article text unavailable";
+  const status = article?.http_status ? ` (HTTP ${article.http_status})` : "";
+  return `<div class="stub"><p class="reason">${reason}</p>` +
+    `<p>${xmlEscape(articleErrorText(code))}</p><p>The Hacker News discussion follows.</p>` +
+    `<p class="meta"><code>${xmlEscape(code)}</code>${status}</p></div>`;
+}
+
+export function renderArticle(
+  story: StoryRow,
+  article: ArticleRecord | null,
+  { threads = 0, digest }: { threads?: number; digest?: DigestLinks } = {},
+): string {
   const title = article?.title || story.title;
-  const heading = `<h2>${xmlEscape(title)}</h2>`;
-
-  if (!article || article.state === "failed" || !article.xhtml.trim()) {
-    const code = article?.error_code ?? "extraction_empty";
-    if (code === "interactive" && story.url) {
-      return { title, body: `<section epub:type="bodymatter">${heading}<div class="stub">` +
-        `<p class="reason">Interactive page</p><p>${articleErrorText(code)}</p>` +
-        `<p><a href="${xmlEscape(story.url)}">Open original</a></p>` +
-        `<p>The Hacker News discussion follows.</p></div></section>` };
-    }
-    const why = articleErrorText(code);
-    const target = story.url
-      ? `<p>Source: <a href="${xmlEscape(story.url)}">${xmlEscape(story.url)}</a></p>`
-      : "";
-    const body =
-      `<section epub:type="bodymatter">\n${heading}\n` +
-      `<div class="stub">\n` +
-      `<p class="reason">Article text unavailable</p>\n` +
-      `<p>${xmlEscape(why)}</p>\n` +
-      `<p>Reason code: <code>${xmlEscape(code)}</code>` +
-      (article?.http_status ? ` (HTTP ${article.http_status})` : "") +
-      `</p>\n${target}` +
-      `<p>The Hacker News discussion follows.</p>\n` +
-      `</div>\n</section>`;
-    return { title: story.title, body };
-  }
-
-  // Extractors frequently report the same string as both author and site
-  // (e.g. "RISC-V Article · RISC-V Article"), so dedupe before joining.
-  const byline = bylineParts(
-    article.author,
-    article.site,
-    article.published?.slice(0, 10),
-  ).map(xmlEscape);
-  const bylineHtml = byline.length ? `<p class="meta">${byline.join(" \u00b7 ")}</p>\n` : "";
-
-  const content = stripLeadingHeading(article.xhtml, title);
-
-  const body = `<section epub:type="bodymatter">\n${heading}\n${bylineHtml}${content}\n</section>`;
-
-  return { title, lang: article.language || undefined, body };
-}
-
-export function renderArticle(story: StoryRow, article: ArticleRecord | null): string {
-  const parts = articleParts(story, article);
-  return xhtmlDocument(parts.title, parts.body, {
+  const available = hasText(article);
+  const comments = link(digest?.comments ?? commentsStart(threads), "Comments");
+  const menu = bookMenu(digest);
+  const next = digest?.next ? link(digest.next, "Next story") : "";
+  const minutes = available && readingTime(article.word_count);
+  const facts = [plural(story.points, "point"), plural(story.num_comments, "comment"), minutes].filter(Boolean);
+  const byline = available ? bylineParts(article.author, article.site, article.published?.slice(0, 10)) : [];
+  const body = [
+    `<section epub:type="bodymatter">`,
+    `<p class="kicker">No. ${story.rank} · ${xmlEscape(story.domain || "Hacker News")}</p>`,
+    `<h1 class="title">${xmlEscape(title)}</h1>`,
+    byline.length ? `<p class="meta">${xmlEscape(byline.join(" · "))}</p>` : "",
+    `<p class="meta">${facts.join(" · ")}</p>`,
+    available ? actions(comments, menu, next) : "",
+    available ? stripLeadingHeading(article.xhtml, title) : articleStub(article),
+    `<div class="end">${actions(comments, next, menu)}${sources(story)}</div>`,
+    `</section>`,
+  ].join("\n");
+  return xhtmlDocument(digest ? `${story.rank}. ${title}` : title, body, {
     cssHref: EPUB_CSS_HREF,
-    lang: parts.lang,
+    lang: article?.language || undefined,
   });
 }
 
@@ -578,11 +587,12 @@ export function threadSection(
   const visible = thread.filter((c) => c.depth <= maxDepth);
   const omitted = thread.length - visible.length;
 
+  const seen = new Map<number, CommentRow>();
   const parts: string[] = [];
   parts.push(
-    `<p class="thread-head">Thread ${threadLabel(index)} \u00b7 ${visible.length} comment${
+    `<p class="thread-head" id="thread-${index}">Thread ${threadLabel(index)} \u00b7 ${visible.length} comment${
       visible.length === 1 ? "" : "s"
-    }</p>`,
+    }${opts.nextThread ? ` · ${link(opts.nextThread, "Next thread")}` : ""}</p>`,
   );
 
   for (const c of visible) {
@@ -595,6 +605,10 @@ export function threadSection(
     bits.push(authorLink(c.id, c.author, isOp));
     const age = relativeAge(c.created_at_i, story.created_at_i);
     if (age) bits.push(xmlEscape(age));
+    if (isOp) bits.push(`<strong class="op">OP</strong>`);
+    const parent = c.parent_id == null ? null : seen.get(c.parent_id);
+    if (parent) bits.push(link(`#c${parent.id}`, `to ${parent.author ?? "anonymous"}`));
+    seen.set(c.id, c);
 
     parts.push(
       `<div class="${depthClass(c.depth, indentMax)}" id="c${c.id}">\n` +
@@ -621,49 +635,15 @@ export function renderThread(
   index: number,
   opts: RenderOptions = {},
 ): string {
-  const body = `<section epub:type="bodymatter">\n${threadSection(story, thread, index, opts)}\n</section>`;
+  const menu = actions(link("article.xhtml", "Article"), bookMenu(), index ? link(threadHref(index - 1), "Previous thread") : "");
+  const body = `<section epub:type="bodymatter">${menu}\n${threadSection(story, thread, index, opts)}\n` +
+    actions(opts.nextThread ? link(opts.nextThread, "Next thread") : "", bookMenu()) + `</section>`;
   return xhtmlDocument(threadTitle(thread, index), body, { cssHref: EPUB_CSS_HREF });
 }
 
 /* ------------------------------------------------------------------ */
 /* the edition digest                                                  */
 /* ------------------------------------------------------------------ */
-
-/**
- * Per-story header for the digest.
- *
- * The digest has no title page per story - thirty of them would be thirty
- * pages of chrome - so the facts a reader needs to place an article (where it
- * ranked, what it scored, where it came from, how to get back to the
- * discussion) are folded into a strip above the article itself.
- */
-function digestStoryHeader(story: StoryRow): string {
-  const facts = [
-    `No. ${story.rank}`,
-    `${story.points} points`,
-    `${story.num_comments} comments`,
-    story.domain ?? "news.ycombinator.com",
-  ];
-
-  const links = [`<a href="${xmlEscape(HN_ITEM + story.id)}">Discussion</a>`];
-  if (story.url) links.unshift(`<a href="${xmlEscape(story.url)}">Original</a>`);
-
-  return (
-    `<section class="storyhead">\n` +
-    `<p class="meta">${xmlEscape(facts.join(" \u00b7 "))}</p>\n` +
-    `<p class="meta">${links.join(" \u00b7 ")}</p>\n` +
-    `</section>`
-  );
-}
-
-/** A story's article chapter inside the digest: the header, then the article. */
-export function renderDigestArticle(story: StoryRow, article: ArticleRecord | null): string {
-  const parts = articleParts(story, article);
-  return xhtmlDocument(`${story.rank}. ${parts.title}`, `${digestStoryHeader(story)}\n${parts.body}`, {
-    cssHref: EPUB_CSS_HREF,
-    lang: parts.lang,
-  });
-}
 
 /**
  * Every thread of one story in a single chapter.
@@ -680,19 +660,27 @@ export function renderDigestArticle(story: StoryRow, article: ArticleRecord | nu
 export function renderStoryComments(
   story: StoryRow,
   threads: CommentRow[][],
-  opts: RenderOptions & { total?: number } = {},
+  opts: RenderOptions & { total?: number; digest: DigestLinks },
 ): string {
   const total = opts.total ?? threads.length;
   const omitted = Math.max(0, total - threads.length);
 
-  const parts: string[] = [`<h2>Comments</h2>`];
+  const { digest } = opts;
+  const menu = actions(link(digest.article, "Article"), bookMenu(digest), digest.next ? link(digest.next, "Next story") : "");
+  const parts = [
+    `<p class="kicker">No. ${story.rank} · Comments</p>`,
+    `<h1 class="title">${xmlEscape(story.title)}</h1>`,
+    menu,
+  ];
   if (threads.length === 0) {
     parts.push(
       `<div class="stub"><p>No comments were available when this edition was built.</p></div>`,
     );
   }
   for (const [i, thread] of threads.entries()) {
-    parts.push(threadSection(story, thread, i, opts));
+    parts.push(threadSection(story, thread, i, {
+      ...opts, nextThread: i + 1 < threads.length ? `#thread-${i + 1}` : undefined,
+    }));
   }
   if (omitted > 0) {
     parts.push(
@@ -701,15 +689,15 @@ export function renderStoryComments(
     );
   }
 
+  if (threads.length) parts.push(menu);
   const body = `<section epub:type="bodymatter">\n${parts.join("\n")}\n</section>`;
   return xhtmlDocument(`Comments \u00b7 ${story.title}`, body, { cssHref: EPUB_CSS_HREF });
 }
 
 export interface DigestEntry {
-  href: string;
-  rank: number;
-  title: string;
-  facts: string;
+  links: DigestLinks;
+  story: StoryRow;
+  words: number;
 }
 
 /**
@@ -720,22 +708,23 @@ export interface DigestEntry {
  * can page into is how someone actually skims thirty stories to pick one.
  */
 export function renderDigestContents(date: string, entries: DigestEntry[]): string {
-  const items = entries
-    .map(
-      (e) =>
-        `<li class="toc-item"><a href="${xmlEscape(e.href)}">` +
-        `<strong class="lvl">${e.rank}</strong> ${xmlEscape(e.title)}</a>` +
-        `<br /><span class="meta">${xmlEscape(e.facts)}</span></li>`,
-    )
-    .join("\n");
-
-  const body =
-    `<section class="frontmatter" epub:type="titlepage">\n` +
-    `<h1 class="title">Hacker News</h1>\n` +
-    `<p class="meta">${xmlEscape(date)}</p>\n` +
-    `<p class="meta">${entries.length} ${entries.length === 1 ? "story" : "stories"}, with comments</p>\n` +
-    `</section>\n` +
-    `<section epub:type="toc">\n<h2>Contents</h2>\n<ol class="toc">\n${items}\n</ol>\n</section>`;
+  const items = entries.map(({ story, links, words }, i) => {
+    const minutes = readingTime(words, "short");
+    const facts = [
+      xmlEscape(story.domain || "Hacker News"),
+      plural(story.points, "point"),
+      link(links.comments, plural(story.num_comments, "comment")),
+      minutes && `<span class="time">${minutes}</span>`,
+    ].filter(Boolean).join(" · ");
+    return `<li class="toc-item" id="story-${i}">` +
+      `<a class="headline" href="${xmlEscape(links.article)}">` +
+      `<strong class="rank">${String(story.rank).padStart(2, "0")}</strong>${xmlEscape(story.title)}</a>` +
+      `<span class="meta">${facts}</span></li>`;
+  }).join("\n");
+  const body = `${masthead}<section epub:type="toc">` +
+    `<h1 class="title">${xmlEscape(longDate(date, "UTC"))}</h1>` +
+    `<p class="meta">${plural(entries.length, "story", "stories")}, with comments</p>` +
+    `<ol class="toc">${items}</ol></section>`;
 
   return xhtmlDocument(`Hacker News \u2014 ${date}`, body, { cssHref: EPUB_CSS_HREF });
 }
@@ -744,7 +733,7 @@ export function renderDigestContents(date: string, entries: DigestEntry[]): stri
 export function renderNoComments(story: StoryRow): string {
   const hn = `${HN_ITEM}${story.id}`;
   const body =
-    `<section epub:type="bodymatter">\n<h2>Comments</h2>\n` +
+    `<section epub:type="bodymatter">\n<h2>Comments</h2>${actions(link("article.xhtml", "Article"), bookMenu())}\n` +
     `<div class="stub"><p>No comments were available when this edition was built.</p>\n` +
     `<p><a href="${xmlEscape(hn)}">View the discussion on Hacker News</a></p></div>\n</section>`;
   return xhtmlDocument("Comments", body, { cssHref: EPUB_CSS_HREF });

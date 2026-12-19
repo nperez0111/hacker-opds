@@ -21,6 +21,7 @@ import {
   renderNoComments,
   renderThread,
   threadTitle,
+  threadHref,
 } from "~/epub/render";
 import { embedImages } from "~/epub/images";
 import { storyCover } from "~/epub/cover";
@@ -52,11 +53,6 @@ export class BuildError extends Error {
     super(message);
     this.name = "BuildError";
   }
-}
-
-/** Pads to 3 digits so chapter files sort lexically in the same order as the spine. */
-function threadHref(index: number): string {
-  return `thread-${String(index).padStart(3, "0")}.xhtml`;
 }
 
 /**
@@ -131,7 +127,7 @@ export async function composeStoryEpub(story: StoryRow, maxWaitMs?: number): Pro
   // Images are pulled in at build time rather than at extraction time so the
   // stored article stays the canonical source text, and so a rebuild picks up
   // any change to the image pipeline without a re-extract.
-  const art = await embedImages(renderArticle(story, article), story.id);
+  const art = await embedImages(renderArticle(story, article, { threads: threads.length }), story.id);
   if (art.embedded || art.failed) {
     log("build").debug(
       { storyId: story.id, embedded: art.embedded, failed: art.failed },
@@ -150,7 +146,7 @@ export async function composeStoryEpub(story: StoryRow, maxWaitMs?: number): Pro
       id: "frontmatter",
       href: "frontmatter.xhtml",
       mediaType: XHTML,
-      data: renderFrontMatter(story, article),
+      data: renderFrontMatter(story, article, threads),
       spine: true,
     },
     {
@@ -185,7 +181,10 @@ export async function composeStoryEpub(story: StoryRow, maxWaitMs?: number): Pro
         href,
         mediaType: XHTML,
         // Per-story EPUBs carry the full tree; only the digest caps depth.
-        data: renderThread(story, thread, i, { indentMaxDepth: cfg.commentIndentMaxDepth }),
+        data: renderThread(story, thread, i, {
+          indentMaxDepth: cfg.commentIndentMaxDepth,
+          nextThread: i + 1 < threads.length ? threadHref(i + 1) : undefined,
+        }),
         spine: true,
       });
       toc.push({ href, title: threadTitle(thread, i) });
