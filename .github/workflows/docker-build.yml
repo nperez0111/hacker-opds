@@ -58,9 +58,10 @@ jobs:
           docker build -f Dockerfile.browser -t browser-test .
           docker build --target aot -t reader-test .
           docker network create smoke
-          trap 'docker rm -fv reader browser; docker network rm smoke' EXIT
+          trap 'docker logs reader; docker logs browser; docker rm -fv reader browser; docker network rm smoke' EXIT
           docker run -d --init --name browser --network smoke browser-test
           docker run -d --name reader --network smoke -e TEST=1 -e BROWSER_URL=http://browser:3000 reader-test
+          docker exec browser curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:3000/healthz
           docker exec browser curl -fsS --retry 5 --retry-connrefused http://reader:3000/healthz
           docker exec reader reader health
           docker exec browser curl -fsS --json '{"url":"http://reader:3000/"}' http://127.0.0.1:3000/render -o /dev/null
