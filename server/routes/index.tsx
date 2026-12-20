@@ -24,7 +24,9 @@ export default defineHandler((event) => {
         <html {...pageAttrs({ prefs, cacheControl: "no-cache" })}>
           <Shell title="No editions yet" prefs={prefs} path="/">
             <h1 class="page-title">No editions yet</h1>
-            <p class="empty">The first edition is being prepared. Check back after the next hourly update.</p>
+            <p class="empty">
+              The first edition is being prepared. Check back after the next hourly update.
+            </p>
           </Shell>
         </html>
       );
@@ -44,7 +46,11 @@ export default defineHandler((event) => {
             today={day}
             stories={stories}
             save={saveSize(date)}
-            subtitle={date === requested ? undefined : `Latest available edition: ${longDate(date)}. The edition for ${longDate(requested)} is being prepared.`}
+            subtitle={
+              date === requested
+                ? undefined
+                : `Latest available edition: ${longDate(date)}. The edition for ${longDate(requested)} is being prepared.`
+            }
           />
         </Shell>
       </html>

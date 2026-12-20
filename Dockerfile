@@ -2,10 +2,10 @@
 
 # hacker-opds container image.
 #
-# Build on the official Bun Alpine image; copy only the Nitro output and
-# Bun's runtime dependencies into a shell-free final image.
+# Build on Bun Alpine. Both the standalone AOT and regular Bun targets
+# use a shell-free musl filesystem.
 
-ARG BUN_VERSION=1.4.5
+FROM oven/bun:1-alpine AS base
 
 # ---------------------------------------------------------------------------
 # deps - resolve node_modules for the target platform.
@@ -14,24 +14,18 @@ ARG BUN_VERSION=1.4.5
 # pins a platform-specific @resvg optional dependency per architecture, so this
 # stage genuinely differs between linux/amd64 and linux/arm64 and cannot be
 # shared across them.
-FROM oven/bun:${BUN_VERSION}-alpine AS deps
+FROM base AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN --mount=type=cache,target=/root/.bun/install/cache \
-    bun install --frozen-lockfile
+    bun install --frozen-lockfile --production
 
 # ---------------------------------------------------------------------------
 # build - vite/nitro bundle.
 # ---------------------------------------------------------------------------
-FROM oven/bun:${BUN_VERSION}-alpine AS build
-WORKDIR /app
-# Vite's WASM import lexer needs SIMD, which Bun doesn't expose on every
-# x64 CPU (including emulated CI builds). Node is only used to run Vite.
-RUN apk add --no-cache nodejs
-COPY --from=deps /app/node_modules ./node_modules
+FROM deps AS build
 COPY . .
-RUN node node_modules/vite/bin/vite.js build \
-    && bun run scripts/build-ops.ts
+RUN bun run build
 
 # Nitro traces both libc variants on Linux. The final image uses musl on
 # both amd64 and arm64. Check the remaining addon before shipping it.
@@ -39,17 +33,24 @@ RUN rm -rf .output/server/node_modules/@resvg/resvg-js-linux-*-gnu \
     && cd .output/server \
     && bun -e 'new (require("@resvg/resvg-js").Resvg)(`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>`).render()'
 
+# Compile in isolation: otherwise resolution can walk back up to /app/node_modules
+# and embed the glibc addon alongside the musl one.
+FROM base AS compile
+WORKDIR /app
+COPY --from=build /app/.output/server ./.output/server
+COPY scripts/reader.mjs scripts/compile-server.ts ./scripts/
+RUN bun scripts/compile-server.ts
+
 # ---------------------------------------------------------------------------
 # runtime files - assemble a minimal musl root filesystem
 # ---------------------------------------------------------------------------
-FROM oven/bun:${BUN_VERSION}-alpine AS runtime-files
+FROM base AS runtime-files
 RUN apk add --no-cache ca-certificates tzdata \
     && mkdir -p /rootfs/lib /rootfs/usr/lib /rootfs/usr/local/bin \
         /rootfs/usr/share /rootfs/etc/ssl /rootfs/data /rootfs/tmp /rootfs/home/bun \
     && cp -a /lib/ld-musl-*.so.1 /lib/libc.musl-*.so.1 /rootfs/lib/ \
     && cp -L /usr/lib/libstdc++.so.6 /rootfs/usr/lib/libstdc++.so.6 \
     && cp -L /usr/lib/libgcc_s.so.1 /rootfs/usr/lib/libgcc_s.so.1 \
-    && cp /usr/local/bin/bun /rootfs/usr/local/bin/ \
     && cp /etc/ssl/cert.pem /rootfs/etc/ssl/cert.pem \
     && cp -a /usr/share/zoneinfo /rootfs/usr/share/ \
     && grep '^bun:' /etc/passwd > /rootfs/etc/passwd \
@@ -57,12 +58,9 @@ RUN apk add --no-cache ca-certificates tzdata \
     && chown bun:bun /rootfs/data /rootfs/home/bun \
     && chmod 1777 /rootfs/tmp
 
-# Keep Bun itself as the entrypoint runtime: the healthcheck, maintenance
-# scripts and isolated SVG subprocess all invoke the Bun CLI.
-FROM scratch AS runtime
+FROM scratch AS runtime-base
 COPY --from=runtime-files /rootfs /
 WORKDIR /app
-COPY --from=build /app/.output ./.output
 
 # Baked at build time by the workflow. src/health.ts prefers this over shelling
 # out to git, which is the point - there is no git in this image.
@@ -96,7 +94,17 @@ EXPOSE 3000
 # /healthz always answers 200 by design (a degraded report is more useful than
 # an error page), so liveness alone would never fail. Parsing for status "ok"
 # makes this catch the case a restart can actually fix: DATA_DIR unreadable.
+# Opt in with --target aot. No Bun CLI, JS build or node_modules in this image.
+FROM runtime-base AS aot
+COPY --from=compile /app/.output/reader /usr/local/bin/reader
+HEALTHCHECK --interval=60s --timeout=10s --start-period=15s --retries=3 \
+    CMD ["reader", "health"]
+CMD ["reader"]
+
+# Default until Bun's ahead-of-time compiler stabilizes.
+FROM runtime-base AS runtime
+COPY --from=base /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=build /app/.output ./.output
 HEALTHCHECK --interval=60s --timeout=10s --start-period=15s --retries=3 \
     CMD ["bun", "-e", "const r=await fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/healthz');const b=await r.json();process.exit(b.status==='ok'?0:1)"]
-
 CMD ["bun", "run", "/app/.output/server/index.mjs"]

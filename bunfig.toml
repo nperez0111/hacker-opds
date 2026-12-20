@@ -1,0 +1,4 @@
+[fmt]
+printWidth = 100
+# Keep captured responses and generated assets byte-for-byte intact.
+ignorePatterns = ["tests/fixtures/", "src/web/font-files.ts", "src/web/icon-files.ts"]

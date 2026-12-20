@@ -7,8 +7,6 @@ import { feedResponse } from "~/opds/respond";
 
 export default defineHandler((event) => {
   const date = latestEdition();
-  const updated = date
-    ? rfc3339(new Date(`${date}T00:00:00Z`))
-    : rfc3339(new Date(0));
+  const updated = date ? rfc3339(new Date(`${date}T00:00:00Z`)) : rfc3339(new Date(0));
   return feedResponse(event, rootFeed(updated, resolveBase(event)), NAVIGATION_TYPE);
 });

@@ -209,9 +209,9 @@ export const BROWSE_CSS = `
 [data-reader-row] .reader-actions { position:relative; grid-column:2; grid-row:1/3; margin:0; gap:0 }
 [data-reader-row] .btn { color:var(--fg-soft); padding:0; border:none; min-width:48px; background:transparent }
 [data-reader-save] { --icon:${icon(bookmark)} }
-[data-reader-save][aria-pressed=true] { --icon:${icon(bookmark,"black")} }
+[data-reader-save][aria-pressed=true] { --icon:${icon(bookmark, "black")} }
 [data-reader-read] { --icon:${icon("M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0M8 12l3 3 5-6")} }
-[data-reader-read][aria-pressed=true] { --icon:${icon("M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0Z M6 12l5 5 7-9-2-2-5 7-3-3Z","black")} }
+[data-reader-read][aria-pressed=true] { --icon:${icon("M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0Z M6 12l5 5 7-9-2-2-5 7-3-3Z", "black")} }
 [data-reader-row] .btn[aria-pressed=true], .btn[aria-pressed=true], .settings-state { color:var(--orange) }
 [data-read=true] .story-title { color:var(--fg-soft); font-weight:400 }
 [data-reader-row] [data-reader-state] { display:none }

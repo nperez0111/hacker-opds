@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
-import { join } from "node:path";
 import JSZip from "jszip";
 import { parseXml as expectWellFormed } from "./helpers/xml";
 
@@ -266,6 +265,8 @@ describe("composeStoryEpub - book author", () => {
     expect(article!.word_count).toBeGreaterThan(100);
   }
 
+  // Each linked story starts a fresh Chromium process before rendering the
+  // fixture. Allow for the 20s connection timeout plus EPUB generation.
   test("uses the source domain as dc:creator for a linked story", async () => {
     const story = seedStory({
       title: "Good system design",
@@ -285,7 +286,7 @@ describe("composeStoryEpub - book author", () => {
     // The submitter is not the author of a linked article, so the username
     // must not leak into the bookshelf attribution.
     expect(opf).not.toContain("<dc:creator>tosh</dc:creator>");
-  }, 15_000);
+  }, 30_000);
 
   test("still credits the submitter on a self-post", async () => {
     const story = seedStory();
@@ -306,7 +307,7 @@ describe("composeStoryEpub - book author", () => {
     const { text } = await openEpub(await composeStoryEpub(story));
     expectExtracted(story.id);
     expect(await text("OEBPS/frontmatter.xhtml")).toContain("submitted by tosh");
-  }, 15_000);
+  }, 30_000);
 });
 
 describe("composeStoryEpub - with comments", () => {
@@ -483,7 +484,9 @@ describe("buildStoryEpub", () => {
     // would land on the same value. Backdating the ledger row is equivalent to
     // waiting a second and costs nothing.
     getDb()
-      .query("UPDATE builds SET finished_at = finished_at - 60 WHERE kind = 'story' AND build_key = ?")
+      .query(
+        "UPDATE builds SET finished_at = finished_at - 60 WHERE kind = 'story' AND build_key = ?",
+      )
       .run(String(story.id));
     const backdated = getBuild("story", story.id)!;
 

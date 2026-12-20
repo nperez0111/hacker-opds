@@ -95,11 +95,7 @@ describe("plural", () => {
 
 describe("storyMetaParts", () => {
   test("leads with the domain, then score, then comments", () => {
-    expect(storyMetaParts(story())).toEqual([
-      "seangoedecke.com",
-      "957 points",
-      "208 comments",
-    ]);
+    expect(storyMetaParts(story())).toEqual(["seangoedecke.com", "957 points", "208 comments"]);
   });
 
   test("substitutes Hacker News as the source for a text post", () => {
@@ -130,11 +126,7 @@ describe("storyMetaParts", () => {
   test("says nothing about length when there is no article behind the row", () => {
     // The OPDS and RSS callers have a story row and no article at all, which is
     // why the parameter is optional rather than nullable-and-required.
-    expect(storyMetaParts(story())).toEqual([
-      "seangoedecke.com",
-      "957 points",
-      "208 comments",
-    ]);
+    expect(storyMetaParts(story())).toEqual(["seangoedecke.com", "957 points", "208 comments"]);
     expect(storyMetaParts(story(), null)).toEqual([
       "seangoedecke.com",
       "957 points",
@@ -143,11 +135,7 @@ describe("storyMetaParts", () => {
   });
 
   test("says nothing about length when extraction produced too little to trust", () => {
-    expect(storyMetaParts(story(), 40)).toEqual([
-      "seangoedecke.com",
-      "957 points",
-      "208 comments",
-    ]);
+    expect(storyMetaParts(story(), 40)).toEqual(["seangoedecke.com", "957 points", "208 comments"]);
   });
 });
 

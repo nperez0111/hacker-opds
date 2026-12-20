@@ -161,10 +161,7 @@ export interface EditionSaveSize {
  */
 export function estimateEditionSave(date: string): EditionSaveSize {
   const rows = getDb()
-    .query<
-      { article_bytes: number; comment_bytes: number; comment_count: number },
-      [string]
-    >(
+    .query<{ article_bytes: number; comment_bytes: number; comment_count: number }, [string]>(
       `SELECT COALESCE(length(cast(a.xhtml as blob)), 0) AS article_bytes,
               (SELECT COALESCE(SUM(length(cast(c.text_html as blob))), 0)
                  FROM comments c WHERE c.story_id = s.id) AS comment_bytes,

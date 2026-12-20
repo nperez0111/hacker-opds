@@ -79,7 +79,7 @@ describe("toXhtmlFragment: sanitisation", () => {
 
   test("removes javascript: and data: urls", () => {
     const out = toXhtmlFragment(
-      "<a href=\"javascript:alert(1)\">x</a><a href=\"data:text/html,x\">y</a>",
+      '<a href="javascript:alert(1)">x</a><a href="data:text/html,x">y</a>',
     );
     expect(out).not.toContain("javascript:");
     expect(out).not.toContain("data:");
@@ -91,9 +91,7 @@ describe("toXhtmlFragment: sanitisation", () => {
   });
 
   test("keeps ordinary formatting and links", () => {
-    const out = toXhtmlFragment(
-      '<p>a <i>b</i> <code>c</code> <a href="https://e.com/x">d</a></p>',
-    );
+    const out = toXhtmlFragment('<p>a <i>b</i> <code>c</code> <a href="https://e.com/x">d</a></p>');
     expect(out).toContain("<i>b</i>");
     expect(out).toContain("<code>c</code>");
     expect(out).toContain('href="https://e.com/x"');
@@ -110,10 +108,9 @@ describe("toXhtmlFragment: sanitisation", () => {
 
 describe("toXhtmlFragment: transforms", () => {
   test("resolves relative urls against baseUrl", () => {
-    const out = toXhtmlFragment(
-      '<a href="/about">a</a><img src="img/x.png" alt="">',
-      { baseUrl: "https://example.com/blog/post" },
-    );
+    const out = toXhtmlFragment('<a href="/about">a</a><img src="img/x.png" alt="">', {
+      baseUrl: "https://example.com/blog/post",
+    });
     expect(out).toContain('href="https://example.com/about"');
     expect(out).toContain('src="https://example.com/blog/img/x.png"');
   });
@@ -126,9 +123,7 @@ describe("toXhtmlFragment: transforms", () => {
   });
 
   test("converts defuddle MathML to inline code with the LaTeX source", () => {
-    const out = toXhtmlFragment(
-      '<p>see <math data-latex="e^{i\\pi}+1=0"><mi>x</mi></math></p>',
-    );
+    const out = toXhtmlFragment('<p>see <math data-latex="e^{i\\pi}+1=0"><mi>x</mi></math></p>');
     expect(out).toContain("e^{i\\pi}+1=0");
     expect(out).not.toContain("<math");
     expect(out).not.toContain("<mi>");
@@ -169,14 +164,12 @@ describe("xhtmlDocument", () => {
   });
 
   test("escapes the title", () => {
-    const doc = xhtmlDocument('A & B <c>', "<p>x</p>");
+    const doc = xhtmlDocument("A & B <c>", "<p>x</p>");
     expect(doc).toContain("<title>A &amp; B &lt;c&gt;</title>");
   });
 
   test("links the stylesheet when given and omits it otherwise", () => {
-    expect(xhtmlDocument("t", "", { cssHref: "../style.css" })).toContain(
-      'href="../style.css"',
-    );
+    expect(xhtmlDocument("t", "", { cssHref: "../style.css" })).toContain('href="../style.css"');
     expect(xhtmlDocument("t", "")).not.toContain("<link");
   });
 

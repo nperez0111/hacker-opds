@@ -104,8 +104,7 @@ const FAMILIES: FamilySpec[] = [
     license: "OFL-1.1",
     licenseUrl: "https://openfontlicense.org/open-font-license-official-text/",
     copyright:
-      "Copyright 2018 The Literata Project Authors " +
-      "(https://github.com/googlefonts/literata).",
+      "Copyright 2018 The Literata Project Authors " + "(https://github.com/googlefonts/literata).",
     source: "https://github.com/google/fonts/tree/main/ofl/literata",
     faces: [
       {
@@ -136,8 +135,7 @@ const FAMILIES: FamilySpec[] = [
     copyright:
       "Copyright 2020 Braille Institute of America, Inc. " +
       "(https://www.brailleinstitute.org/freefont).",
-    source:
-      "https://github.com/google/fonts/tree/main/ofl/atkinsonhyperlegible",
+    source: "https://github.com/google/fonts/tree/main/ofl/atkinsonhyperlegible",
     faces: [
       {
         weight: 400,
@@ -272,7 +270,12 @@ async function localNames(path: string): Promise<string[]> {
   );
   await proc.exited;
   const out = await new Response(proc.stdout).text();
-  const seen = new Set(out.split("\n").map((s) => s.trim()).filter(Boolean));
+  const seen = new Set(
+    out
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
   return [...seen];
 }
 
@@ -512,9 +515,7 @@ async function main(): Promise<void> {
           family: fam.family,
           weight: face.weight,
           style: face.style,
-          local: face.instance
-            ? synthesisedLocalNames(fam.family, face)
-            : await localNames(input),
+          local: face.instance ? synthesisedLocalNames(fam.family, face) : await localNames(input),
           woff2: { name: `${id}.woff2`, bytes: b2.length, base64: b2.toString("base64") },
           woff: { name: `${id}.woff`, bytes: b1.length, base64: b1.toString("base64") },
         });

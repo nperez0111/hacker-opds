@@ -37,9 +37,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = join(root, ".output", "server", "scripts");
 
 /** Kept in step with RUNTIME_EXTERNALS in vite.config.ts. */
-const RUNTIME_EXTERNALS = ["@resvg/resvg-js", "turndown", "playwright-core"];
+const RUNTIME_EXTERNALS = ["@resvg/resvg-js", "turndown"];
 
-const ENTRIES = ["ingest", "reset", "reindex"];
+const ENTRIES = ["ingest", "reset", "reindex", "svg-worker"];
 
 /**
  * `useRuntimeConfig()` is a build-time virtual module in Nitro and a
@@ -63,7 +63,7 @@ const result = await Bun.build({
   outdir: outDir,
   target: "bun",
   format: "esm",
-  // The three entries share the config, database and logging layers, and
+  // The three maintenance commands share the config, database and logging layers, and
   // reset additionally shares the search indexer with reindex. Splitting turns
   // that into one copy; without it reset and reindex cost ~120KB each instead
   // of ~4KB.

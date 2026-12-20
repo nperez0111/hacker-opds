@@ -101,7 +101,11 @@ export function resetHnHtmlStateForTests(): void {
  * Also absorbs the shared cool-off, so a throttle discovered by one story
  * silently delays the rest instead of letting each one probe and fail.
  */
-function hnSlot<T>(fn: () => Promise<T>, sleep: Sleep = realSleep, now: Now = Date.now): Promise<T> {
+function hnSlot<T>(
+  fn: () => Promise<T>,
+  sleep: Sleep = realSleep,
+  now: Now = Date.now,
+): Promise<T> {
   const gated = async () => {
     const wait = throttleRemainingMs(now());
     if (wait > 0) await sleep(wait);
@@ -170,10 +174,7 @@ export function parseRows(html: string): ParsedRow[] {
     const id = Number.parseInt(row.getAttribute("id") ?? "", 10);
     if (!Number.isFinite(id)) continue;
 
-    const indent = Number.parseInt(
-      row.querySelector("td.ind")?.getAttribute("indent") ?? "0",
-      10,
-    );
+    const indent = Number.parseInt(row.querySelector("td.ind")?.getAttribute("indent") ?? "0", 10);
 
     const body = row.querySelector("div.commtext");
     // HN no longer consistently gives profile links the `hnuser` class.

@@ -86,10 +86,7 @@ function extFor(mediaType: string): string {
 /** Returns the cached bytes for a URL, or null when absent or unreadable. */
 export async function lookupAsset(url: string, variant: string): Promise<AssetBytes | null> {
   const row = getDb()
-    .query<
-      { sha256: string; path: string; media_type: string },
-      [string, string]
-    >(
+    .query<{ sha256: string; path: string; media_type: string }, [string, string]>(
       `SELECT a.sha256, a.path, a.media_type
          FROM asset_urls u JOIN assets a ON a.sha256 = u.sha256
         WHERE u.src_url = ? AND u.variant = ?`,
@@ -101,9 +98,7 @@ export async function lookupAsset(url: string, variant: string): Promise<AssetBy
   if (!(await file.exists())) {
     // The ledger outlived the blob. Drop the mapping so the caller refetches
     // and the row does not keep pointing at nothing.
-    getDb()
-      .query("DELETE FROM asset_urls WHERE src_url = ? AND variant = ?")
-      .run(url, variant);
+    getDb().query("DELETE FROM asset_urls WHERE src_url = ? AND variant = ?").run(url, variant);
     log("assets").debug({ url, path: row.path }, "cached asset blob missing");
     return null;
   }

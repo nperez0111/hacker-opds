@@ -34,10 +34,7 @@ let warned = false;
  * without standing up a Nitro runtime.
  */
 export function resolveConfig(rc: Record<string, unknown>): Config {
-  const publicBaseUrl = str(rc.publicBaseUrl, DEFAULTS.publicBaseUrl).replace(
-    /\/+$/,
-    "",
-  );
+  const publicBaseUrl = str(rc.publicBaseUrl, DEFAULTS.publicBaseUrl).replace(/\/+$/, "");
 
   return {
     publicBaseUrl,
@@ -51,18 +48,9 @@ export function resolveConfig(rc: Record<string, unknown>): Config {
 
     searchResultLimit: num(rc.searchResultLimit, DEFAULTS.searchResultLimit),
 
-    commentIndentMaxDepth: num(
-      rc.commentIndentMaxDepth,
-      DEFAULTS.commentIndentMaxDepth,
-    ),
-    digestThreadsPerStory: num(
-      rc.digestThreadsPerStory,
-      DEFAULTS.digestThreadsPerStory,
-    ),
-    digestCommentMaxDepth: num(
-      rc.digestCommentMaxDepth,
-      DEFAULTS.digestCommentMaxDepth,
-    ),
+    commentIndentMaxDepth: num(rc.commentIndentMaxDepth, DEFAULTS.commentIndentMaxDepth),
+    digestThreadsPerStory: num(rc.digestThreadsPerStory, DEFAULTS.digestThreadsPerStory),
+    digestCommentMaxDepth: num(rc.digestCommentMaxDepth, DEFAULTS.digestCommentMaxDepth),
 
     imageMaxWidth: num(rc.imageMaxWidth, DEFAULTS.imageMaxWidth),
     imageQuality: num(rc.imageQuality, DEFAULTS.imageQuality),
@@ -88,7 +76,7 @@ export function config(): Config {
 
   // Outside the Nitro runtime (bun test, scripts) this returns an empty stub
   // rather than throwing, so every key falls back to DEFAULTS.
-  let rc: Record<string, unknown> = {};
+  let rc: Record<string, unknown>;
   try {
     rc = useRuntimeConfig() as Record<string, unknown>;
   } catch {
@@ -97,11 +85,7 @@ export function config(): Config {
 
   cached = resolveConfig(rc);
 
-  if (
-    !warned &&
-    import.meta.env?.PROD &&
-    /^https?:\/\/localhost\b/.test(cached.publicBaseUrl)
-  ) {
+  if (!warned && import.meta.env?.PROD && /^https?:\/\/localhost\b/.test(cached.publicBaseUrl)) {
     warned = true;
     console.warn(
       "[hacker-opds] PUBLIC_BASE_URL is still localhost in production. " +

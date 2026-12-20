@@ -61,9 +61,11 @@ export function articleHtml(story: StoryRow, article: ArticleRecord | null): str
   if (!article || article.state === "failed" || !article.xhtml.trim()) {
     const code = article?.error_code ?? "extraction_empty";
     if (code === "interactive" && story.url) {
-      return `<div class="stub"><p class="reason">Interactive page</p>` +
+      return (
+        `<div class="stub"><p class="reason">Interactive page</p>` +
         `<p>${articleErrorText(code)}</p><p><a class="btn" href="${xmlEscape(story.url)}" rel="noreferrer">Open original ↗</a> ` +
-        `<a class="btn" href="#comments">Read comments</a></p></div>`;
+        `<a class="btn" href="#comments">Read comments</a></p></div>`
+      );
     }
     const status = article?.http_status ? ` (HTTP ${article.http_status})` : "";
     const source = story.url
@@ -82,8 +84,10 @@ export function articleHtml(story: StoryRow, article: ArticleRecord | null): str
 
   // The page prints the title as its own h1, so a leading heading repeating it
   // would be the second copy on screen.
-  return stripLeadingHeading(article.xhtml, article.title || story.title)
-    .replace(/<img\s/gi, '<img loading="lazy" decoding="async" ');
+  return stripLeadingHeading(article.xhtml, article.title || story.title).replace(
+    /<img\s/gi,
+    '<img loading="lazy" decoding="async" ',
+  );
 }
 
 /** Byline under the article heading, or an empty string when nothing is known. */
@@ -150,11 +154,7 @@ function authorName(author: string | null, isOp: boolean): string {
  * `open` is set on every comment, so the page arrives fully expanded and
  * collapsing is something the reader chooses.
  */
-function commentHtml(
-  story: StoryRow,
-  node: CommentTreeNode,
-  indentMax: number,
-): string {
+function commentHtml(story: StoryRow, node: CommentTreeNode, indentMax: number): string {
   const comment = node.row;
   const isOp = story.author != null && comment.author === story.author;
 
@@ -166,12 +166,14 @@ function commentHtml(
   // collapsed comment that just said "collapsed" would give the reader no way
   // to judge whether reopening it is worth a page flash.
   const replies = countReplies(node);
-  const count = replies > 0
-    ? ` <span class="kidcount">${replies} repl${replies === 1 ? "y" : "ies"}</span>`
-    : "";
-  const preview = comment.depth === 0 && comment.text_html
-    ? `<span class="fold-preview">${xmlEscape(snippet(comment.text_html, 96))}</span>`
-    : "";
+  const count =
+    replies > 0
+      ? ` <span class="kidcount">${replies} repl${replies === 1 ? "y" : "ies"}</span>`
+      : "";
+  const preview =
+    comment.depth === 0 && comment.text_html
+      ? `<span class="fold-preview">${xmlEscape(snippet(comment.text_html, 96))}</span>`
+      : "";
 
   const kids = node.children.length
     ? `<div class="kids">${node.children

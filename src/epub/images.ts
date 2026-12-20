@@ -31,7 +31,7 @@ import { limitConcurrency } from "~/core/concurrency";
 import type { ResvgRenderOptions } from "@resvg/resvg-js";
 
 import { config, userAgent } from "~/config";
-import { isAllowed } from "~/core/fetcher";
+import { robotsAllowed } from "~/core/robots";
 import { log } from "~/log";
 import { assetVariant, linkStoryAssets, lookupAsset, putAsset } from "~/epub/assets";
 import type { AssetBytes } from "~/epub/assets";
@@ -163,7 +163,7 @@ export async function processImage(input: Uint8Array, contentType: string): Prom
 async function download(url: string): Promise<Prepared | null> {
   const cfg = config();
 
-  if (cfg.respectRobots && !(await isAllowed(url))) {
+  if (cfg.respectRobots && !(await robotsAllowed(url, userAgent()))) {
     log("images").debug({ url }, "image disallowed by robots.txt");
     return null;
   }

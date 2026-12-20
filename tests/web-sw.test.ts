@@ -316,8 +316,7 @@ function days(n: number): number {
 
 /** Cache keys are absolute URLs, whether they went in as a string or a Request. */
 function absolute(target: unknown): string {
-  const raw =
-    typeof target === "string" ? target : ((target as { url: string }).url ?? "");
+  const raw = typeof target === "string" ? target : ((target as { url: string }).url ?? "");
   return new URL(raw, `${ORIGIN}/`).href;
 }
 
@@ -789,12 +788,7 @@ describe("serviceWorkerJs - size eviction, executed", () => {
     await worker.activate();
 
     // 100 MB against a 64 MB budget: the two oldest go, 60 MB remains.
-    expect(worker.paths()).toEqual([
-      SWEEP_MARK_URL,
-      "/story/3",
-      "/story/4",
-      "/story/5",
-    ]);
+    expect(worker.paths()).toEqual([SWEEP_MARK_URL, "/story/3", "/story/4", "/story/5"]);
     expect(CACHE_MAX_BYTES).toBe(64 * MB);
   });
 
@@ -1184,9 +1178,7 @@ async function markerPage(
   options: { now?: number; status?: string } = {},
 ): Promise<MarkerPage> {
   const now = options.now ?? NOW;
-  const { document } = parseHTML(
-    `<!doctype html><html><body>${MARK_HTML}</body></html>`,
-  );
+  const { document } = parseHTML(`<!doctype html><html><body>${MARK_HTML}</body></html>`);
   if (options.status) {
     (document.querySelector("[data-save-status]") as { textContent: string }).textContent =
       options.status;
@@ -1907,8 +1899,8 @@ describe("APP_JS - the thread jump control", () => {
     // so an e-ink reader gets the markup and still sees nothing.
     const p = page({ jump: true });
 
-    expect(p.jump()?.getAttribute("hidden")).toBeNull();
-    expect(p.root().getAttribute("data-thread-jump-ready")).toBe("");
+    expect(p.jump()?.getAttribute?.("hidden")).toBeNull();
+    expect(p.root().getAttribute?.("data-thread-jump-ready")).toBe("");
   });
 
   test("moves to the first thread below the fold", () => {
@@ -2187,7 +2179,8 @@ describe("APP_JS - pull to refresh, executed", () => {
       setTop: (top: number) => {
         windowLike.pageYOffset = top;
       },
-      start: (at: number) => fire("touchstart", { touches: [{ clientY: at }], preventDefault: () => {} }),
+      start: (at: number) =>
+        fire("touchstart", { touches: [{ clientY: at }], preventDefault: () => {} }),
       move: (at: number, cancelable = true) => {
         const prevented: number[] = [];
         fire("touchmove", {
@@ -2253,7 +2246,7 @@ describe("APP_JS - pull to refresh, executed", () => {
     p.end();
     await p.flush();
 
-    p.timers[0]();
+    p.timers[0]!();
     expect(p.reloads).toEqual([1]);
   });
 
@@ -2332,8 +2325,10 @@ describe("APP_JS - pull to refresh, executed", () => {
 describe("APP_JS - scroll correction, missing DOM methods", () => {
   function boot(documentLike: unknown): string[] {
     const registered: string[] = [];
-    const doc = Object.assign({ addEventListener: (type: string) => registered.push(type) },
-      documentLike);
+    const doc = Object.assign(
+      { addEventListener: (type: string) => registered.push(type) },
+      documentLike,
+    );
     new Function("window", "document", "navigator", "setTimeout", APP_JS)({}, doc, {}, () => 0);
     return registered;
   }

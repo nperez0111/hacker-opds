@@ -173,18 +173,14 @@ export function rootFeed(updatedAt: Date | number | string, base?: string): Atom
         title: "Today",
         updated,
         summary: "The most recent edition.",
-        links: [
-          { rel: "subsection", href: absUrl("/opds/today", base), type: ACQUISITION_TYPE },
-        ],
+        links: [{ rel: "subsection", href: absUrl("/opds/today", base), type: ACQUISITION_TYPE }],
       },
       {
         id: feedId("nav:archive"),
         title: "Archive",
         updated,
         summary: "Past editions by date.",
-        links: [
-          { rel: "subsection", href: absUrl("/opds/archive", base), type: NAVIGATION_TYPE },
-        ],
+        links: [{ rel: "subsection", href: absUrl("/opds/archive", base), type: NAVIGATION_TYPE }],
       },
     ],
   };
@@ -207,15 +203,13 @@ export function editionEntryId(date: string): string {
  * in to collect the day wants one row, and the thirty individual books below it
  * are the exception - someone who came for one story.
  */
-export function editionDigestEntry(
-  date: string,
-  stories: StoryRow[],
-  base?: string,
-): AtomEntry {
+export function editionDigestEntry(date: string, stories: StoryRow[], base?: string): AtomEntry {
   const cfg = config();
   const count = stories.length;
   const updated = rfc3339(
-    stories.length ? Math.max(...stories.map((s) => s.created_at_i)) : new Date(`${date}T00:00:00Z`),
+    stories.length
+      ? Math.max(...stories.map((s) => s.created_at_i))
+      : new Date(`${date}T00:00:00Z`),
   );
 
   return {
@@ -423,8 +417,6 @@ export function buildEditionFeed(
 
 export function buildArchiveFeed(base?: string): AtomFeed {
   const dates = listEditions().map((e) => e.date);
-  const updated = dates[0]
-    ? rfc3339(new Date(`${dates[0]}T00:00:00Z`))
-    : rfc3339(new Date(0));
+  const updated = dates[0] ? rfc3339(new Date(`${dates[0]}T00:00:00Z`)) : rfc3339(new Date(0));
   return archiveFeed(dates, updated, base);
 }

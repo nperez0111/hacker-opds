@@ -28,8 +28,7 @@ import { defineMiddleware } from "nitro/h3";
  * including them: they cost one header and they remove the "we were never told
  * not to" defence.
  */
-const DIRECTIVES =
-  "noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai";
+const DIRECTIVES = "noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai";
 
 export default defineMiddleware((event, next) => {
   event.res.headers.set("x-robots-tag", DIRECTIVES);

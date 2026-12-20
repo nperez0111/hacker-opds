@@ -84,8 +84,12 @@ function SavedMark(props: { href: string }) {
 function ReaderActions(props: { id: number; title: string }) {
   return (
     <div class="reader-actions" data-reader-story={props.id} data-reader-title={props.title} hidden>
-      <button class="btn" type="button" data-reader-save>Save for later</button>
-      <button class="btn" type="button" data-reader-read>Mark read</button>
+      <button class="btn" type="button" data-reader-save>
+        Save for later
+      </button>
+      <button class="btn" type="button" data-reader-read>
+        Mark read
+      </button>
     </div>
   );
 }
@@ -113,7 +117,11 @@ function StoryRowItem(props: { story: StoryListRow; index: number }) {
   const href = `/story/${story.id}`;
   const duration = readingTime(story.word_count ?? 0, "short");
   return (
-    <li data-reader-row={story.id} data-comments={story.num_comments} data-time={story.created_at_i}>
+    <li
+      data-reader-row={story.id}
+      data-comments={story.num_comments}
+      data-time={story.created_at_i}
+    >
       <a class="story-link" href={href}>
         <span class="rank">{String(index + 1).padStart(2, "0")}</span>
         <span class="story-body">
@@ -123,8 +131,15 @@ function StoryRowItem(props: { story: StoryListRow; index: number }) {
       </a>
       <div class="facts">
         <span class="source">{story.domain || "Hacker News"}</span>
-        <span class="points"><span>{story.points}<span class="unit">{story.points === 1 ? " point" : " points"}</span></span></span>
-        <a class="discussion" href={`${href}#comments`}>{plural(story.num_comments, "comment")}</a>
+        <span class="points">
+          <span>
+            {story.points}
+            <span class="unit">{story.points === 1 ? " point" : " points"}</span>
+          </span>
+        </span>
+        <a class="discussion" href={`${href}#comments`}>
+          {plural(story.num_comments, "comment")}
+        </a>
         {duration ? <span class="duration">{duration}</span> : null}
       </div>
       <ReaderActions id={story.id} title={story.title} />
@@ -152,10 +167,7 @@ export function EditionView(props: EditionViewProps) {
   const { date, stories, save, subtitle } = props;
   // Handed to the service worker as a JSON array. With no worker registered the
   // button stays hidden by CSS, so this costs a disabled reader nothing.
-  const saveUrls = JSON.stringify([
-    `/archive/${date}`,
-    ...stories.map((s) => `/story/${s.id}`),
-  ]);
+  const saveUrls = JSON.stringify([`/archive/${date}`, ...stories.map((s) => `/story/${s.id}`)]);
 
   return (
     <>
@@ -170,9 +182,15 @@ export function EditionView(props: EditionViewProps) {
       {stories.length ? (
         <div class="tools">
           <div class="filters" hidden data-filters role="group" aria-label="Filter stories">
-            <button type="button" data-filter="all" aria-pressed="true">All stories <span>{stories.length}</span></button>
-            <button type="button" data-filter="unread" aria-pressed="false">Unread <span data-unread-count hidden></span></button>
-            <button type="button" data-filter="read" aria-pressed="false">Read</button>
+            <button type="button" data-filter="all" aria-pressed="true">
+              All stories <span>{stories.length}</span>
+            </button>
+            <button type="button" data-filter="unread" aria-pressed="false">
+              Unread <span data-unread-count hidden></span>
+            </button>
+            <button type="button" data-filter="read" aria-pressed="false">
+              Read
+            </button>
           </div>
           <label class="sorting" hidden>
             <select aria-label="Sort stories" data-sort>
@@ -181,7 +199,13 @@ export function EditionView(props: EditionViewProps) {
               <option value="time">Newest first</option>
             </select>
           </label>
-          <a class="download" href={`/epub/edition/${date}.epub`} title={`Download this edition (${plural(stories.length, "story", "stories")}, EPUB)`}>EPUB</a>
+          <a
+            class="download"
+            href={`/epub/edition/${date}.epub`}
+            title={`Download this edition (${plural(stories.length, "story", "stories")}, EPUB)`}
+          >
+            EPUB
+          </a>
         </div>
       ) : null}
       <ReaderStatus />
@@ -218,8 +242,8 @@ export function EditionView(props: EditionViewProps) {
         <span class="meta" data-save-status></span>
       </p>
       <p class="offline-note" data-offline-ui hidden>
-        {SAVED_GLYPH} marks stories available offline. Opened pages stay on this
-        device for {CACHE_MAX_AGE_DAYS} days. The full edition uses about {byteSize(save.storageBytes)}.
+        {SAVED_GLYPH} marks stories available offline. Opened pages stay on this device for{" "}
+        {CACHE_MAX_AGE_DAYS} days. The full edition uses about {byteSize(save.storageBytes)}.
       </p>
     </>
   );
@@ -251,9 +275,7 @@ export function ArchiveView(props: ArchiveViewProps) {
                     .filter(Boolean)
                     .join(DOT)}
                 </span>
-                <span class="edition-count">
-                  {plural(edition.story_count, "story", "stories")}
-                </span>
+                <span class="edition-count">{plural(edition.story_count, "story", "stories")}</span>
                 {edition.headline ? <span class="lead-story">{edition.headline}</span> : null}
               </a>
             </li>
@@ -289,8 +311,15 @@ export function StoryView(props: StoryViewProps) {
           its own top rather than assuming one exists further out. */}
       <header class="story-head" id="top" data-reading-story={story.id}>
         <div class="story-kicker">
-          <strong>{label}{minutes ? DOT + minutes : ""}</strong>
-          {story.url ? <a href={story.url} rel="noreferrer">Original ↗</a> : null}
+          <strong>
+            {label}
+            {minutes ? DOT + minutes : ""}
+          </strong>
+          {story.url ? (
+            <a href={story.url} rel="noreferrer">
+              Original ↗
+            </a>
+          ) : null}
         </div>
         <h1 class="page-title">{story.title}</h1>
         {byline.length > 0 ? <p class="page-sub">{byline.join(DOT)}</p> : null}
@@ -303,15 +332,32 @@ export function StoryView(props: StoryViewProps) {
           <details class="story-more">
             <summary>More</summary>
             <div class="story-options">
-              <a class="btn" href={`/epub/story/${story.id}.epub`}>Download EPUB</a>
-              <a class="btn" href={`${HN_ITEM}${story.id}`} rel="noreferrer">Discussion on HN ↗</a>
+              <a class="btn" href={`/epub/story/${story.id}.epub`}>
+                Download EPUB
+              </a>
+              <a class="btn" href={`${HN_ITEM}${story.id}`} rel="noreferrer">
+                Discussion on HN ↗
+              </a>
               <div data-offline-ui hidden>
                 <p class="meta saved-line" data-saved-mark={`/story/${story.id}`} hidden>
-                  <span class="saved-glyph" aria-hidden="true">{SAVED_GLYPH}</span>{" "}{SAVED_LABEL}
+                  <span class="saved-glyph" aria-hidden="true">
+                    {SAVED_GLYPH}
+                  </span>{" "}
+                  {SAVED_LABEL}
                 </p>
-                <p class="meta" data-offline-status={`/story/${story.id}`} data-offline-ui hidden role="status"></p>
+                <p
+                  class="meta"
+                  data-offline-status={`/story/${story.id}`}
+                  data-offline-ui
+                  hidden
+                  role="status"
+                ></p>
                 <p class="actions" data-offline-ui hidden>
-                  <button class="btn" type="button" data-save-edition={JSON.stringify([`/story/${story.id}`])}>
+                  <button
+                    class="btn"
+                    type="button"
+                    data-save-edition={JSON.stringify([`/story/${story.id}`])}
+                  >
                     Save this story offline
                   </button>
                   <span class="meta" data-save-status role="status" aria-live="polite"></span>
@@ -328,17 +374,29 @@ export function StoryView(props: StoryViewProps) {
 
       <section class="comments" id="comments">
         <div class="discussion-title">{story.title}</div>
-        <h2>
-          {commentCount > 0
-            ? plural(commentCount, "comment")
-            : "Comments"}
-        </h2>
-        <p class="meta">{[plural(threads.length, "thread"), plural(story.points, "point"), submittedAt(story)].join(DOT)}</p>
+        <h2>{commentCount > 0 ? plural(commentCount, "comment") : "Comments"}</h2>
+        <p class="meta">
+          {[
+            plural(threads.length, "thread"),
+            plural(story.points, "point"),
+            submittedAt(story),
+          ].join(DOT)}
+        </p>
         <div class="discussion-links">
           <a href="#top">↑ {label}</a>
-          {threads.length > 0 ? <button type="button" data-fold hidden>Collapse all</button> : null}
-          {commentCount > threads.length ? <button type="button" data-replies hidden>Hide replies</button> : null}
-          <a href={`${HN_ITEM}${story.id}`} rel="noreferrer">Live on HN ↗</a>
+          {threads.length > 0 ? (
+            <button type="button" data-fold hidden>
+              Collapse all
+            </button>
+          ) : null}
+          {commentCount > threads.length ? (
+            <button type="button" data-replies hidden>
+              Hide replies
+            </button>
+          ) : null}
+          <a href={`${HN_ITEM}${story.id}`} rel="noreferrer">
+            Live on HN ↗
+          </a>
         </div>
         {threads.length > 0 ? <ThreadJump label={label} /> : null}
         {html(commentsHtml(story, threads, { indentMaxDepth }))}
@@ -349,7 +407,6 @@ export function StoryView(props: StoryViewProps) {
         </p>
         <ReaderActions id={story.id} title={story.title} />
       </section>
-
     </>
   );
 }
@@ -492,9 +549,7 @@ export function SearchView(props: SearchViewProps) {
       </form>
 
       {query === "" ? (
-        <p class="meta">
-          Search across daily editions. Comments are not indexed.
-        </p>
+        <p class="meta">Search across daily editions. Comments are not indexed.</p>
       ) : total === 0 ? (
         <p class="empty">Nothing in the archive matches {query}.</p>
       ) : (
@@ -531,9 +586,7 @@ export function SearchView(props: SearchViewProps) {
                         shortDate(hit.edition_date),
                       ].join(DOT)}
                     </span>
-                    {hit.snippet ? (
-                      <span class="story-snippet">{hit.snippet}</span>
-                    ) : null}
+                    {hit.snippet ? <span class="story-snippet">{hit.snippet}</span> : null}
                   </span>
                   {/* The same marker as the edition list. A search result is
                       the same destination reached another way, and a glyph
@@ -572,15 +625,23 @@ export function SavedView() {
       <header class="section-head">
         <p class="eyebrow">On this device</p>
         <h1 class="page-title">Saved for later</h1>
-        <p class="page-sub">Bookmarks are stored in this browser. Download stories separately for offline reading.</p>
+        <p class="page-sub">
+          Bookmarks are stored in this browser. Download stories separately for offline reading.
+        </p>
       </header>
-      <noscript><p>Enable JavaScript to use your saved stories.</p></noscript>
-      <p class="empty" data-reader-unavailable hidden>Browser storage is unavailable. Saved stories cannot be loaded.</p>
+      <noscript>
+        <p>Enable JavaScript to use your saved stories.</p>
+      </noscript>
+      <p class="empty" data-reader-unavailable hidden>
+        Browser storage is unavailable. Saved stories cannot be loaded.
+      </p>
       <ReaderStatus />
       <div class="empty queue-empty" data-reader-empty hidden>
         <strong>No bookmarks yet</strong>
         <p>Tap the bookmark beside a headline to save it here.</p>
-        <a class="btn btn-primary" href="/">Browse today’s stories</a>
+        <a class="btn btn-primary" href="/">
+          Browse today’s stories
+        </a>
       </div>
       <ul class="stories" data-reader-library></ul>
     </>
@@ -593,9 +654,8 @@ export function OfflineView() {
       <h1 class="page-title">Offline</h1>
       <p class="page-sub">This page has not been saved to your device.</p>
       <p class="offline-note">
-        Pages you have already opened stay available offline for{" "}
-        {CACHE_MAX_AGE_DAYS} days. To keep a whole edition, open it while
-        connected and use <strong>Save the whole edition</strong>.
+        Pages you have already opened stay available offline for {CACHE_MAX_AGE_DAYS} days. To keep
+        a whole edition, open it while connected and use <strong>Save the whole edition</strong>.
       </p>
       <p class="actions">
         <a class="btn btn-primary" href="/">

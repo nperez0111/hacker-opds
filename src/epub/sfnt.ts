@@ -172,10 +172,13 @@ function readCmap(dv: DataView, base: number): Map<number, number> {
     const offset = dv.getUint32(rec + 4);
     // Windows full-repertoire first, then Windows BMP, then anything Unicode.
     const score =
-      platform === 3 && encoding === 10 ? 4
-      : platform === 3 && encoding === 1 ? 3
-      : platform === 0 ? 2
-      : 0;
+      platform === 3 && encoding === 10
+        ? 4
+        : platform === 3 && encoding === 1
+          ? 3
+          : platform === 0
+            ? 2
+            : 0;
     if (score > bestScore) {
       bestScore = score;
       best = base + offset;

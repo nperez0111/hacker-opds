@@ -11,6 +11,6 @@
       "~/*": ["./src/*"]
     }
   },
-  "include": ["server", "src", "*.ts", "*.tsx"],
+  "include": ["browser", "server", "src", "scripts", "tests", "*.ts", "*.tsx"],
   "exclude": ["node_modules", ".output", ".nitro", ".data"]
 }

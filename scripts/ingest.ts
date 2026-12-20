@@ -32,7 +32,9 @@ console.log(`  ${ingested.length} stories`);
 
 const stories = getEditionStories(date);
 for (const s of stories.slice(0, 5)) {
-  console.log(`  #${s.rank} ${s.points}pts ${s.num_comments}c  ${s.title}  [${s.domain ?? "text"}]`);
+  console.log(
+    `  #${s.rank} ${s.points}pts ${s.num_comments}c  ${s.title}  [${s.domain ?? "text"}]`,
+  );
 }
 if (stories.length > 5) console.log(`  … and ${stories.length - 5} more`);
 

@@ -42,11 +42,7 @@ export const LATEST_CACHE = "public, max-age=300, must-revalidate";
  */
 export const EDITION_CACHE = "public, max-age=86400";
 
-export function rssResponse(
-  event: H3Event,
-  channel: RssChannel,
-  cacheControl: string,
-): Response {
+export function rssResponse(event: H3Event, channel: RssChannel, cacheControl: string): Response {
   const headers: Record<string, string> = {
     "content-type": `${RSS_TYPE}; charset=utf-8`,
     "cache-control": cacheControl,

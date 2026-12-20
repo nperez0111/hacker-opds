@@ -133,10 +133,7 @@ describe("articleHtml - extraction failed", () => {
   });
 
   test("falls back to generic prose for a reason code it does not know", () => {
-    const html = articleHtml(
-      story(),
-      article({ state: "failed", error_code: "moon_phase_wrong" }),
-    );
+    const html = articleHtml(story(), article({ state: "failed", error_code: "moon_phase_wrong" }));
     expect(html).toContain("The article could not be extracted.");
     expect(html).toContain("<code>moon_phase_wrong</code>");
   });
@@ -183,10 +180,7 @@ describe("articleHtml - extraction succeeded", () => {
   });
 
   test("keeps a leading heading that says something else", () => {
-    const html = articleHtml(
-      story(),
-      article({ xhtml: "<h1>Introduction</h1><p>Body.</p>" }),
-    );
+    const html = articleHtml(story(), article({ xhtml: "<h1>Introduction</h1><p>Body.</p>" }));
     expect(html).toContain("<h1>Introduction</h1>");
   });
 
@@ -248,11 +242,7 @@ describe("articleHtml - text post", () => {
 
 describe("articleByline", () => {
   test("lists author, site and publication date", () => {
-    expect(articleByline(article())).toEqual([
-      "Sean Goedecke",
-      "seangoedecke.com",
-      "2025-08-01",
-    ]);
+    expect(articleByline(article())).toEqual(["Sean Goedecke", "seangoedecke.com", "2025-08-01"]);
   });
 
   test("drops case-insensitive duplicates", () => {
@@ -420,9 +410,7 @@ describe("commentsHtml - submitter", () => {
 
 describe("commentsHtml - escaping", () => {
   test("escapes a hostile author name", () => {
-    const html = commentsHtml(story(), [
-      [comment({ author: '<script>alert("xss")</script>' })],
-    ]);
+    const html = commentsHtml(story(), [[comment({ author: '<script>alert("xss")</script>' })]]);
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;");
   });
@@ -445,9 +433,7 @@ describe("commentsHtml - escaping", () => {
   });
 
   test("strips event handler attributes from a comment body", () => {
-    const html = commentsHtml(story(), [
-      [comment({ text_html: '<p onclick="alert(1)">hi</p>' })],
-    ]);
+    const html = commentsHtml(story(), [[comment({ text_html: '<p onclick="alert(1)">hi</p>' })]]);
     expect(html).not.toContain("onclick");
   });
 
@@ -594,9 +580,7 @@ describe("commentsHtml - author names", () => {
   });
 
   test("escapes a hostile name rather than emitting markup", () => {
-    const html = commentsHtml(story(), [
-      [comment({ author: '"><script>alert(1)</script>' })],
-    ]);
+    const html = commentsHtml(story(), [[comment({ author: '"><script>alert(1)</script>' })]]);
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;");
   });
@@ -614,7 +598,10 @@ describe("commentsHtml - footnotes", () => {
   test("namespaces the anchors per comment, since the page holds many", () => {
     const text = "<p>see [1]</p><p>[1] https://a.example</p>";
     const html = commentsHtml(story(), [
-      [comment({ id: 11, text_html: text }), comment({ id: 12, depth: 1, parent_id: 11, text_html: text })],
+      [
+        comment({ id: 11, text_html: text }),
+        comment({ id: 12, depth: 1, parent_id: 11, text_html: text }),
+      ],
     ]);
     expect(html.match(/id="fn-11-1"/g)).toHaveLength(1);
     expect(html.match(/id="fn-12-1"/g)).toHaveLength(1);
@@ -651,10 +638,7 @@ describe("commentsHtml - no thread index", () => {
   });
 
   test("the discussion starts with a comment, not with navigation", () => {
-    const html = commentsHtml(story(), [
-      [comment({ id: 1 })],
-      [comment({ id: 2, root_id: 2 })],
-    ]);
+    const html = commentsHtml(story(), [[comment({ id: 1 })], [comment({ id: 2, root_id: 2 })]]);
     expect(html.startsWith('<section class="thread"')).toBe(true);
   });
 });
@@ -755,9 +739,7 @@ describe("SITE_CSS - collapsible comments", () => {
     // control, so the marker is moved inside the box.
     const rule = /\n\.chead \{[^}]*\}/.exec(SITE_CSS)?.[0] ?? "";
     expect(rule).toContain("list-style-position: inside");
-    expect(/\.comment > \.chead \{[^}]*\}/.exec(SITE_CSS)?.[0] ?? "").toContain(
-      "cursor: pointer",
-    );
+    expect(/\.comment > \.chead \{[^}]*\}/.exec(SITE_CSS)?.[0] ?? "").toContain("cursor: pointer");
   });
 
   test("wraps pasted code rather than scrolling it off a narrow panel", () => {
@@ -793,8 +775,8 @@ describe("SITE_CSS - page layout", () => {
   });
 
   test("widens the container only past every e-ink panel width", () => {
-    const widths = [...SITE_CSS.matchAll(/@media \(min-width: (\d+)px\)/g)].map(
-      (m) => Number(m[1]),
+    const widths = [...SITE_CSS.matchAll(/@media \(min-width: (\d+)px\)/g)].map((m) =>
+      Number(m[1]),
     );
     expect(widths.length).toBeGreaterThanOrEqual(2);
     for (const w of widths) expect(w).toBeGreaterThanOrEqual(900);
@@ -805,9 +787,7 @@ describe("SITE_CSS - page layout", () => {
   });
 
   test("grows the container monotonically", () => {
-    const wraps = [...SITE_CSS.matchAll(/--wrap: (\d+)rem;/g)].map((m) =>
-      Number(m[1]),
-    );
+    const wraps = [...SITE_CSS.matchAll(/--wrap: (\d+)rem;/g)].map((m) => Number(m[1]));
     expect(wraps.length).toBeGreaterThanOrEqual(2);
     for (let i = 1; i < wraps.length; i++) {
       expect(wraps[i]!).toBeGreaterThan(wraps[i - 1]!);
@@ -869,8 +849,7 @@ describe("SITE_CSS - the thread jump button", () => {
     // A thumb aiming for one must not carry into the other. This is the one
     // place on the page where a mis-tap reverses the tap before it.
     const rule =
-      /html\[data-thread-jump-ready\] \[data-thread-jump\] \{[^}]*\}/.exec(RULES)?.[0] ??
-      "";
+      /html\[data-thread-jump-ready\] \[data-thread-jump\] \{[^}]*\}/.exec(RULES)?.[0] ?? "";
     expect(rule).toContain("gap:");
   });
 
@@ -893,20 +872,16 @@ describe("SITE_CSS - the thread jump button", () => {
     // A thread boundary is exactly where a pinned ancestor slides out, so the
     // two do meet. The header stack tops out at 6.
     const rule =
-      /html\[data-thread-jump-ready\] \[data-thread-jump\] \{[^}]*\}/.exec(RULES)?.[0] ??
-      "";
+      /html\[data-thread-jump-ready\] \[data-thread-jump\] \{[^}]*\}/.exec(RULES)?.[0] ?? "";
     const z = Number(/z-index: (\d+)/.exec(rule)?.[1]);
-    const heads = [...RULES.matchAll(/> \.chead \{[^}]*z-index: (\d+)/g)].map((m) =>
-      Number(m[1]),
-    );
+    const heads = [...RULES.matchAll(/> \.chead \{[^}]*z-index: (\d+)/g)].map((m) => Number(m[1]));
     expect(heads.length).toBeGreaterThan(0);
     for (const h of heads) expect(z).toBeGreaterThan(h);
   });
 
   test("keeps its own promise about transitions", () => {
     const box =
-      /html\[data-thread-jump-ready\] \[data-thread-jump\] \{[^}]*\}/.exec(RULES)?.[0] ??
-      "";
+      /html\[data-thread-jump-ready\] \[data-thread-jump\] \{[^}]*\}/.exec(RULES)?.[0] ?? "";
     const btn = /\.thread-jump-btn \{[^}]*\}/.exec(RULES)?.[0] ?? "";
     for (const rule of [box, btn]) {
       expect(rule).not.toContain("transition");

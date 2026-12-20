@@ -28,7 +28,6 @@ import { FONT_FACE_FILES, FONT_LICENSES } from "~/web/font-files";
 import {
   DEFAULT_FONT,
   FONTS,
-  FONT_ASSETS,
   FONT_COOKIE,
   FONT_COOKIE_MAX_AGE,
   FONT_CSS_URL,
@@ -122,14 +121,7 @@ function setCookies(res: Response): string[] {
 describe("isFontId", () => {
   test("accepts exactly the registry's ids", () => {
     for (const id of IDS) expect(isFontId(id)).toBe(true);
-    expect(IDS).toEqual([
-      "charis",
-      "literata",
-      "bookerly",
-      "georgia",
-      "atkinson",
-      "system-sans",
-    ]);
+    expect(IDS).toEqual(["charis", "literata", "bookerly", "georgia", "atkinson", "system-sans"]);
   });
 
   test("rejects anything else, including near misses", () => {
@@ -225,7 +217,7 @@ describe("the registry", () => {
     for (const id of SELF_HOSTED) {
       const face = FONT_FACE_FILES.find((f) => f.fontId === id);
       const first = (fontStack(id as FontId).split(",")[0] as string).trim().replace(/"/g, "");
-      expect(first).toBe(face?.family);
+      expect(face?.family).toBe(first);
     }
   });
 });
@@ -404,9 +396,7 @@ describe("fontCss", () => {
     for (const src of CSS_RULES.match(/src:[^;]+;/g) ?? []) {
       expect(src).toContain('format("woff2")');
       expect(src).toContain('format("woff")');
-      expect(src.indexOf('format("woff2")')).toBeLessThan(
-        src.lastIndexOf('format("woff")'),
-      );
+      expect(src.indexOf('format("woff2")')).toBeLessThan(src.lastIndexOf('format("woff")'));
     }
   });
 
@@ -778,9 +768,7 @@ describe("the settings panel markup", () => {
       expect(links.length).toBe(1);
     }
     expect((html.match(/href="\/settings\?size=/g) ?? []).length).toBe(TEXT_SIZES.length);
-    expect((html.match(/href="\/settings\?spacing=/g) ?? []).length).toBe(
-      LINE_SPACINGS.length,
-    );
+    expect((html.match(/href="\/settings\?spacing=/g) ?? []).length).toBe(LINE_SPACINGS.length);
   });
 
   test("sets each size and spacing option in the type it names", () => {
@@ -837,8 +825,12 @@ describe("the settings panel markup", () => {
     // ones the reader has never touched.
     expect((html.match(/aria-current="true"/g) ?? []).length).toBe(4);
     expect(html).toContain(`class="settings-option font-literata" href="/settings?font=literata`);
-    expect(html).toContain(`font=literata&amp;to=%2Fstory%2F44921137%23settings" rel="nofollow" aria-current="true"`);
-    expect(html).toContain(`theme=dark&amp;to=%2Fstory%2F44921137%23settings" rel="nofollow" aria-current="true"`);
+    expect(html).toContain(
+      `font=literata&amp;to=%2Fstory%2F44921137%23settings" rel="nofollow" aria-current="true"`,
+    );
+    expect(html).toContain(
+      `theme=dark&amp;to=%2Fstory%2F44921137%23settings" rel="nofollow" aria-current="true"`,
+    );
     // The word carries the same information when the stylesheet does not load.
     expect((html.match(/<span class="settings-state">Selected<\/span>/g) ?? []).length).toBe(4);
   });
@@ -914,7 +906,9 @@ describe("the settings panel markup", () => {
   test("tracks the current selection for any combination", () => {
     for (const id of IDS) {
       const out = panel({ path: "/", font: id });
-      const marked = out.match(/class="settings-option ([a-z-]+)" href="[^"]*" rel="nofollow" aria-current/g) ?? [];
+      const marked =
+        out.match(/class="settings-option ([a-z-]+)" href="[^"]*" rel="nofollow" aria-current/g) ??
+        [];
       expect(marked.length).toBe(4);
       expect(marked[1]).toContain(`font-${id}`);
     }
@@ -970,9 +964,7 @@ describe("SETTINGS_CSS", () => {
   });
 
   test("has no unbalanced braces, so concatenating it cannot swallow SITE_CSS", () => {
-    expect((PANEL_RULES.match(/\{/g) ?? []).length).toBe(
-      (PANEL_RULES.match(/\}/g) ?? []).length,
-    );
+    expect((PANEL_RULES.match(/\{/g) ?? []).length).toBe((PANEL_RULES.match(/\}/g) ?? []).length);
   });
 
   test("declares no @charset, which is only legal at the top of a sheet", () => {

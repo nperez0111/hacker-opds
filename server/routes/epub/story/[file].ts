@@ -23,6 +23,8 @@ export default defineHandler(async (event) => {
   }
 
   const id = Number(match[1]);
+  // A cold browser render can outlast Bun's 10s idle timeout before the first byte.
+  event.req.runtime?.bun?.server.timeout(event.req, 60);
   let build;
   try {
     // A reader is waiting, so this build gets a much shorter patience budget

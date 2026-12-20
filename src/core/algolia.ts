@@ -58,10 +58,9 @@ async function getJson<T>(url: string, attempt = 0): Promise<T> {
       { url, attempts: MAX_ATTEMPTS, timeoutMs, ...errFields(error) },
       "algolia request failed, giving up",
     );
-    throw new Error(
-      `algolia request failed after ${MAX_ATTEMPTS} attempts for ${url}`,
-      { cause: error },
-    );
+    throw new Error(`algolia request failed after ${MAX_ATTEMPTS} attempts for ${url}`, {
+      cause: error,
+    });
   }
 
   // 429/5xx are transient; Algolia's public tier throttles aggressively.
@@ -99,8 +98,6 @@ export async function searchTopStories(
     numericFilters: `created_at_i>=${startUnix},created_at_i<${endUnix}`,
     hitsPerPage: String(limit),
   });
-  const data = await getJson<{ hits: AlgoliaStoryHit[] }>(
-    `${BASE}/search?${params}`,
-  );
+  const data = await getJson<{ hits: AlgoliaStoryHit[] }>(`${BASE}/search?${params}`);
   return data.hits ?? [];
 }

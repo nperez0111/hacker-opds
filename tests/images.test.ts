@@ -271,7 +271,7 @@ describe("embedImages", () => {
     );
 
     expect(result.resources).toHaveLength(2);
-    const hrefs = [...result.xhtml.matchAll(/src="([^"]*)"/g)].map((m) => m[1]);
+    const hrefs = [...result.xhtml.matchAll(/src="([^"]*)"/g)].map((m) => m[1]!);
     expect(result.resources.map((r) => r.href)).toEqual(hrefs);
   });
 
@@ -321,10 +321,15 @@ describe("embedImages", () => {
 
   test("drops a failed SVG subprocess while keeping the book and other images", async () => {
     stubFetch({
-      "https://a.example/bad.svg": { body: new TextEncoder().encode("invalid SVG"), type: "image/svg+xml" },
+      "https://a.example/bad.svg": {
+        body: new TextEncoder().encode("invalid SVG"),
+        type: "image/svg+xml",
+      },
       "https://a.example/ok.png": { body: await samplePng(), type: "image/png" },
     });
-    const result = await embedImages('<p>Article text</p><img src="https://a.example/bad.svg"/><img src="https://a.example/ok.png"/>');
+    const result = await embedImages(
+      '<p>Article text</p><img src="https://a.example/bad.svg"/><img src="https://a.example/ok.png"/>',
+    );
     expect(result.failed).toBe(1);
     expect(result.embedded).toBe(1);
     expect(result.xhtml).toContain("Article text");
@@ -439,9 +444,9 @@ describe("asset cache", () => {
     await embedImages(IMG);
 
     expect(state.calls).toBe(2);
-    expect(
-      getDb().query<{ n: number }, []>("SELECT count(*) AS n FROM asset_urls").get()!.n,
-    ).toBe(2);
+    expect(getDb().query<{ n: number }, []>("SELECT count(*) AS n FROM asset_urls").get()!.n).toBe(
+      2,
+    );
   });
 
   test("a missing blob is treated as a miss rather than trusted", async () => {
@@ -464,9 +469,9 @@ describe("asset cache", () => {
     rmSync(path, { force: true });
 
     expect(await lookupAsset("https://a.example/fig.png", assetVariant())).toBeNull();
-    expect(
-      getDb().query<{ n: number }, []>("SELECT count(*) AS n FROM asset_urls").get()!.n,
-    ).toBe(0);
+    expect(getDb().query<{ n: number }, []>("SELECT count(*) AS n FROM asset_urls").get()!.n).toBe(
+      0,
+    );
   });
 
   test("links assets to a story when given an id", async () => {
@@ -499,8 +504,8 @@ describe("asset cache", () => {
 
     expect(result.failed).toBe(1);
     expect(getDb().query<{ n: number }, []>("SELECT count(*) AS n FROM assets").get()!.n).toBe(0);
-    expect(
-      getDb().query<{ n: number }, []>("SELECT count(*) AS n FROM asset_urls").get()!.n,
-    ).toBe(0);
+    expect(getDb().query<{ n: number }, []>("SELECT count(*) AS n FROM asset_urls").get()!.n).toBe(
+      0,
+    );
   });
 });

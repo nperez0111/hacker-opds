@@ -13,12 +13,10 @@
 import { xmlEscape } from "~/epub/xhtml";
 
 /** Content type for a feed whose entries are other feeds. */
-export const NAVIGATION_TYPE =
-  "application/atom+xml;profile=opds-catalog;kind=navigation";
+export const NAVIGATION_TYPE = "application/atom+xml;profile=opds-catalog;kind=navigation";
 
 /** Content type for a feed whose entries are downloadable publications. */
-export const ACQUISITION_TYPE =
-  "application/atom+xml;profile=opds-catalog;kind=acquisition";
+export const ACQUISITION_TYPE = "application/atom+xml;profile=opds-catalog;kind=acquisition";
 
 export const EPUB_TYPE = "application/epub+zip";
 

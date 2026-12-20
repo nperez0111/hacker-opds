@@ -182,9 +182,10 @@ export function reapStaleBuilds(olderThanMs = staleBuildMs()): BuildRow[] {
     .all(cutoff);
   if (stale.length === 0) return [];
 
-  db.run("DELETE FROM builds WHERE state = 'building' AND started_at IS NOT NULL AND started_at < ?", [
-    cutoff,
-  ]);
+  db.run(
+    "DELETE FROM builds WHERE state = 'building' AND started_at IS NOT NULL AND started_at < ?",
+    [cutoff],
+  );
   return stale;
 }
 

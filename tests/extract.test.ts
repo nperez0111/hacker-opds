@@ -1,11 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseXml } from "./helpers/xml";
-import {
-  defuddleHtml,
-  failedArticle,
-  hasContent,
-  textPostArticle,
-} from "~/core/extract";
+import { defuddleHtml, failedArticle, hasContent, textPostArticle } from "~/core/extract";
 import type { DefuddleResult } from "~/core/extract";
 import type { StoryRow } from "~/core/edition";
 
@@ -186,11 +181,15 @@ describe("defuddleHtml", () => {
   });
 
   test("recovers visible prose beside an embed, never just the SEO description", async () => {
-    const lead = "This photograph was assembled from many exposures taken from different perspectives.";
+    const lead =
+      "This photograph was assembled from many exposures taken from different perspectives.";
     const head = `<meta property="og:description" content="${lead} ...">`;
     const embed = `<iframe src="https://example.com/viewer"></iframe>`;
-    const html = page(`<main>${embed}<aside><p>${lead} <a href="/more">Full story</a>
-      <script>TRACKER</script></p></aside></main>`, head);
+    const html = page(
+      `<main>${embed}<aside><p>${lead} <a href="/more">Full story</a>
+      <script>TRACKER</script></p></aside></main>`,
+      head,
+    );
     const r = await defuddleHtml(html, "https://example.com/scene");
     expect(r.xhtml).toContain("https://example.com/more");
     expect(r.markdown).toContain("Full story");
@@ -221,9 +220,7 @@ describe("textPostArticle", () => {
   });
 
   test("closes hacker news' unclosed paragraph tags", () => {
-    const a = textPostArticle(
-      story({ url: null, story_text: "<p>one<p>two<p>three" }),
-    );
+    const a = textPostArticle(story({ url: null, story_text: "<p>one<p>two<p>three" }));
     expect(a.xhtml.match(/<\/p>/g)).toHaveLength(3);
     expectWellFormed(a.xhtml);
   });
@@ -235,9 +232,7 @@ describe("textPostArticle", () => {
   });
 
   test("carries hacker news attribution", () => {
-    const a = textPostArticle(
-      story({ url: null, story_text: "<p>hi</p>", author: "bob" }),
-    );
+    const a = textPostArticle(story({ url: null, story_text: "<p>hi</p>", author: "bob" }));
     expect(a.author).toBe("bob");
     expect(a.site).toBe("Hacker News");
   });
@@ -310,7 +305,9 @@ describe("hasContent", () => {
     ]) {
       expect(hasContent(parsed({ xhtml }))).toBe(false);
     }
-    expect(hasContent(parsed({ xhtml: "<p>Loading… is a poor progress indicator.</p>" }))).toBe(true);
+    expect(hasContent(parsed({ xhtml: "<p>Loading… is a poor progress indicator.</p>" }))).toBe(
+      true,
+    );
   });
 
   test("accepts text even when defuddle reported no word count", () => {

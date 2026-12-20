@@ -152,7 +152,7 @@ async function loadFont(): Promise<FontSource> {
   } catch (err) {
     process.stdout.write(`upstream unavailable (${String(err)}), using the vendored subset\n`);
     const face = FONT_FACE_FILES.find((f) => f.id === VENDORED_FACE);
-    if (!face) throw new Error(`${VENDORED_FACE} is not in FONT_FACE_FILES`);
+    if (!face) throw new Error(`${VENDORED_FACE} is not in FONT_FACE_FILES`, { cause: err });
     return {
       sfnt: woffToSfnt(Uint8Array.from(Buffer.from(face.woff.base64, "base64"))),
       origin: `src/web/font-files.ts (${face.woff.name})`,
@@ -399,9 +399,7 @@ function toPath(contours: OutlinePoint[][]): PathCommand[] {
 
 function shiftX(path: PathCommand[], dx: number): PathCommand[] {
   return path.map((c) =>
-    c.op === "Z" ? c
-    : c.op === "Q" ? { ...c, cx: c.cx + dx, x: c.x + dx }
-    : { ...c, x: c.x + dx },
+    c.op === "Z" ? c : c.op === "Q" ? { ...c, cx: c.cx + dx, x: c.x + dx } : { ...c, x: c.x + dx },
   );
 }
 
@@ -556,9 +554,11 @@ function monogramPath(mono: Monogram, d: Drawing): string {
 
   return mono.path
     .map((c) =>
-      c.op === "Z" ? "Z"
-      : c.op === "Q" ? `Q${X(c.cx)} ${Y(c.cy)} ${X(c.x)} ${Y(c.y)}`
-      : `${c.op}${X(c.x)} ${Y(c.y)}`,
+      c.op === "Z"
+        ? "Z"
+        : c.op === "Q"
+          ? `Q${X(c.cx)} ${Y(c.cy)} ${X(c.x)} ${Y(c.y)}`
+          : `${c.op}${X(c.x)} ${Y(c.y)}`,
     )
     .join("");
 }

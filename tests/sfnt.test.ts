@@ -103,7 +103,7 @@ describe("readMetrics", () => {
     // "\u{1D400}" is one code point in two UTF-16 units. Measuring per unit
     // would double-count it.
     const one = metrics.measure("\u{1D400}", 100);
-    expect(one).toBe(metrics.advance(0x1d400) * 100 / metrics.unitsPerEm);
+    expect(one).toBe((metrics.advance(0x1d400) * 100) / metrics.unitsPerEm);
   });
 
   test("adds letter spacing per glyph", () => {

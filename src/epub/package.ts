@@ -156,18 +156,12 @@ ${navList(input.toc, "      ")}
 `;
 }
 
-function ncxPoints(
-  entries: EpubTocEntry[],
-  indent: string,
-  counter: { n: number },
-): string {
+function ncxPoints(entries: EpubTocEntry[], indent: string, counter: { n: number }): string {
   return entries
     .map((e) => {
       const id = `navpoint-${++counter.n}`;
       const order = counter.n;
-      const nested = e.children?.length
-        ? `\n${ncxPoints(e.children, `${indent}  `, counter)}`
-        : "";
+      const nested = e.children?.length ? `\n${ncxPoints(e.children, `${indent}  `, counter)}` : "";
       return (
         `${indent}<navPoint id="${id}" playOrder="${order}">\n` +
         `${indent}  <navLabel><text>${xmlEscape(e.title)}</text></navLabel>\n` +
@@ -199,10 +193,7 @@ ${ncxPoints(input.toc, "    ", { n: 0 })}
  * Assembles the archive. `mimetype` is written first and stored uncompressed,
  * as required by the OCF specification.
  */
-export async function buildEpub(
-  input: EpubInput,
-  now = new Date(),
-): Promise<Uint8Array> {
+export async function buildEpub(input: EpubInput, now = new Date()): Promise<Uint8Array> {
   const zip = new JSZip();
   const modified = utcStamp(now);
   // JSZip stamps entries with the local clock unless told otherwise; pinning it

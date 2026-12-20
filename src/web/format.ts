@@ -57,7 +57,10 @@ export function storyMetaParts(
 export function longDate(date: string, tz = config().editionTz): string {
   try {
     return zonedDate(date, tz).toPlainDate().toLocaleString("en-GB", {
-      weekday: "long", day: "numeric", month: "long", year: "numeric",
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
     });
   } catch {
     return date;
@@ -163,10 +166,7 @@ export function byteSize(bytes: number): string {
  * article; it is an extraction that failed and left a cookie banner behind, and
  * "1 min read" would dress that failure up as a fact.
  */
-export function readingTime(
-  words: number,
-  style: "long" | "short" = "long",
-): string | null {
+export function readingTime(words: number, style: "long" | "short" = "long"): string | null {
   if (!Number.isFinite(words) || words < 100) return null;
   // 220 wpm is the usual figure for adult non-fiction reading.
   const minutes = Math.max(1, Math.round(words / 220));

@@ -94,7 +94,8 @@ const ERROR_TEXT: Record<string, string> = {
   interactive: "This page needs an interactive browser. There’s little text to read on its own.",
   too_large: "The page exceeded the size limit for extraction.",
   too_many_redirects: "The page redirected too many times.",
-  unsupported_content_type: "The link does not point at an HTML page (it may be a PDF, video or archive).",
+  unsupported_content_type:
+    "The link does not point at an HTML page (it may be a PDF, video or archive).",
   invalid_url: "The submitted link could not be parsed.",
   extraction_empty: "The page was fetched but no article text could be identified.",
   extraction_error: "The page was fetched but could not be parsed.",
@@ -143,14 +144,26 @@ function hasText(article: ArticleRecord | null): article is ArticleRecord {
   return article !== null && article.state !== "failed" && !!article.xhtml.trim();
 }
 
-export function renderFrontMatter(story: StoryRow, article: ArticleRecord | null, threads: CommentRow[][] = []): string {
+export function renderFrontMatter(
+  story: StoryRow,
+  article: ArticleRecord | null,
+  threads: CommentRow[][] = [],
+): string {
   const available = hasText(article);
   const words = available ? article.word_count : 0;
-  const facts = [plural(story.points, "point"), plural(story.num_comments, "comment"),
-    words && plural(words, "word"), readingTime(words)].filter(Boolean).join(" · ");
+  const facts = [
+    plural(story.points, "point"),
+    plural(story.num_comments, "comment"),
+    words && plural(words, "word"),
+    readingTime(words),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const author = story.author ? `submitted by ${xmlEscape(story.author)} · ` : "";
-  const featured = threads.map((thread, index) => ({ thread, index }))
-    .sort((a, b) => b.thread.length - a.thread.length).slice(0, 3);
+  const featured = threads
+    .map((thread, index) => ({ thread, index }))
+    .sort((a, b) => b.thread.length - a.thread.length)
+    .slice(0, 3);
   const body = [
     `<section class="frontmatter" epub:type="titlepage">`,
     masthead,
@@ -159,15 +172,19 @@ export function renderFrontMatter(story: StoryRow, article: ArticleRecord | null
     `<p class="meta">${facts}</p>`,
     `<p class="meta">${author}${isoDate(story.created_at_i)}</p>`,
     actions(
-      available ? link("article.xhtml", article.state === "text_post" ? "Read post" : "Read article") : "",
+      available
+        ? link("article.xhtml", article.state === "text_post" ? "Read post" : "Read article")
+        : "",
       link(commentsStart(threads.length), "Comments"),
     ),
     sources(story),
     `</section>`,
     featured.length ? `<h2 class="kicker">Most active threads</h2>` : "",
-    ...featured.map(({ thread, index }) =>
-      `<p class="preview">${link(threadHref(index), threadTitle(thread, index))} ` +
-      `<span class="meta">${plural(thread.length, "comment")}</span></p>`),
+    ...featured.map(
+      ({ thread, index }) =>
+        `<p class="preview">${link(threadHref(index), threadTitle(thread, index))} ` +
+        `<span class="meta">${plural(thread.length, "comment")}</span></p>`,
+    ),
   ].join("\n");
   return xhtmlDocument(story.title, body, { cssHref: EPUB_CSS_HREF });
 }
@@ -242,9 +259,11 @@ function articleStub(article: ArticleRecord | null): string {
   const code = article?.error_code ?? "extraction_empty";
   const reason = code === "interactive" ? "Interactive page" : "Article text unavailable";
   const status = article?.http_status ? ` (HTTP ${article.http_status})` : "";
-  return `<div class="stub"><p class="reason">${reason}</p>` +
+  return (
+    `<div class="stub"><p class="reason">${reason}</p>` +
     `<p>${xmlEscape(articleErrorText(code))}</p><p>The Hacker News discussion follows.</p>` +
-    `<p class="meta"><code>${xmlEscape(code)}</code>${status}</p></div>`;
+    `<p class="meta"><code>${xmlEscape(code)}</code>${status}</p></div>`
+  );
 }
 
 export function renderArticle(
@@ -258,8 +277,14 @@ export function renderArticle(
   const menu = bookMenu(digest);
   const next = digest?.next ? link(digest.next, "Next story") : "";
   const minutes = available && readingTime(article.word_count);
-  const facts = [plural(story.points, "point"), plural(story.num_comments, "comment"), minutes].filter(Boolean);
-  const byline = available ? bylineParts(article.author, article.site, article.published?.slice(0, 10)) : [];
+  const facts = [
+    plural(story.points, "point"),
+    plural(story.num_comments, "comment"),
+    minutes,
+  ].filter(Boolean);
+  const byline = available
+    ? bylineParts(article.author, article.site, article.published?.slice(0, 10))
+    : [];
   const body = [
     `<section epub:type="bodymatter">`,
     `<p class="kicker">No. ${story.rank} · ${xmlEscape(story.domain || "Hacker News")}</p>`,
@@ -341,9 +366,30 @@ const FN_OPAQUE = new Set(["a", "code", "pre"]);
  * after `</i>` happens to begin with whitespace.
  */
 const FN_INLINE = new Set([
-  "a", "abbr", "b", "cite", "code", "del", "dfn", "em", "i", "img", "ins",
-  "kbd", "mark", "q", "s", "samp", "small", "span", "strong", "sub", "sup",
-  "u", "var", "wbr",
+  "a",
+  "abbr",
+  "b",
+  "cite",
+  "code",
+  "del",
+  "dfn",
+  "em",
+  "i",
+  "img",
+  "ins",
+  "kbd",
+  "mark",
+  "q",
+  "s",
+  "samp",
+  "small",
+  "span",
+  "strong",
+  "sub",
+  "sup",
+  "u",
+  "var",
+  "wbr",
 ]);
 
 /** `[12]` and nothing longer; the range check happens on the captured digits. */
@@ -635,9 +681,15 @@ export function renderThread(
   index: number,
   opts: RenderOptions = {},
 ): string {
-  const menu = actions(link("article.xhtml", "Article"), bookMenu(), index ? link(threadHref(index - 1), "Previous thread") : "");
-  const body = `<section epub:type="bodymatter">${menu}\n${threadSection(story, thread, index, opts)}\n` +
-    actions(opts.nextThread ? link(opts.nextThread, "Next thread") : "", bookMenu()) + `</section>`;
+  const menu = actions(
+    link("article.xhtml", "Article"),
+    bookMenu(),
+    index ? link(threadHref(index - 1), "Previous thread") : "",
+  );
+  const body =
+    `<section epub:type="bodymatter">${menu}\n${threadSection(story, thread, index, opts)}\n` +
+    actions(opts.nextThread ? link(opts.nextThread, "Next thread") : "", bookMenu()) +
+    `</section>`;
   return xhtmlDocument(threadTitle(thread, index), body, { cssHref: EPUB_CSS_HREF });
 }
 
@@ -666,7 +718,11 @@ export function renderStoryComments(
   const omitted = Math.max(0, total - threads.length);
 
   const { digest } = opts;
-  const menu = actions(link(digest.article, "Article"), bookMenu(digest), digest.next ? link(digest.next, "Next story") : "");
+  const menu = actions(
+    link(digest.article, "Article"),
+    bookMenu(digest),
+    digest.next ? link(digest.next, "Next story") : "",
+  );
   const parts = [
     `<p class="kicker">No. ${story.rank} · Comments</p>`,
     `<h1 class="title">${xmlEscape(story.title)}</h1>`,
@@ -678,9 +734,12 @@ export function renderStoryComments(
     );
   }
   for (const [i, thread] of threads.entries()) {
-    parts.push(threadSection(story, thread, i, {
-      ...opts, nextThread: i + 1 < threads.length ? `#thread-${i + 1}` : undefined,
-    }));
+    parts.push(
+      threadSection(story, thread, i, {
+        ...opts,
+        nextThread: i + 1 < threads.length ? `#thread-${i + 1}` : undefined,
+      }),
+    );
   }
   if (omitted > 0) {
     parts.push(
@@ -708,20 +767,27 @@ export interface DigestEntry {
  * can page into is how someone actually skims thirty stories to pick one.
  */
 export function renderDigestContents(date: string, entries: DigestEntry[]): string {
-  const items = entries.map(({ story, links, words }, i) => {
-    const minutes = readingTime(words, "short");
-    const facts = [
-      xmlEscape(story.domain || "Hacker News"),
-      plural(story.points, "point"),
-      link(links.comments, plural(story.num_comments, "comment")),
-      minutes && `<span class="time">${minutes}</span>`,
-    ].filter(Boolean).join(" · ");
-    return `<li class="toc-item" id="story-${i}">` +
-      `<a class="headline" href="${xmlEscape(links.article)}">` +
-      `<strong class="rank">${String(story.rank).padStart(2, "0")}</strong>${xmlEscape(story.title)}</a>` +
-      `<span class="meta">${facts}</span></li>`;
-  }).join("\n");
-  const body = `${masthead}<section epub:type="toc">` +
+  const items = entries
+    .map(({ story, links, words }, i) => {
+      const minutes = readingTime(words, "short");
+      const facts = [
+        xmlEscape(story.domain || "Hacker News"),
+        plural(story.points, "point"),
+        link(links.comments, plural(story.num_comments, "comment")),
+        minutes && `<span class="time">${minutes}</span>`,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return (
+        `<li class="toc-item" id="story-${i}">` +
+        `<a class="headline" href="${xmlEscape(links.article)}">` +
+        `<strong class="rank">${String(story.rank).padStart(2, "0")}</strong>${xmlEscape(story.title)}</a>` +
+        `<span class="meta">${facts}</span></li>`
+      );
+    })
+    .join("\n");
+  const body =
+    `${masthead}<section epub:type="toc">` +
     `<h1 class="title">${xmlEscape(longDate(date, "UTC"))}</h1>` +
     `<p class="meta">${plural(entries.length, "story", "stories")}, with comments</p>` +
     `<ol class="toc">${items}</ol></section>`;

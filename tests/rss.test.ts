@@ -26,14 +26,9 @@ import type { ArticleRecord } from "~/core/extract";
 import { saveArticle } from "~/core/extract";
 import { readyStoryEpubBytes } from "~/build/artifacts";
 import { storyEntryId } from "~/opds/catalog";
-import {
-  editionChannel,
-  latestChannel,
-  rssEditionPath,
-  storyItem,
-} from "~/rss/channel";
-import { EDITION_CACHE, LATEST_CACHE, rssResponse } from "~/rss/respond";
-import { renderRss, rfc822, RSS_TYPE, xmlText, type RssChannel } from "~/rss/rss";
+import { editionChannel, latestChannel, rssEditionPath, storyItem } from "~/rss/channel";
+import { EDITION_CACHE, LATEST_CACHE } from "~/rss/respond";
+import { renderRss, rfc822, xmlText, type RssChannel } from "~/rss/rss";
 import { RSS_HREF } from "~/web/layout";
 import { serviceWorkerJs } from "~/web/sw";
 
@@ -176,9 +171,7 @@ describe("rfc822", () => {
 
 describe("xmlText", () => {
   test("escapes the XML metacharacters", () => {
-    expect(xmlText(`a & b < c > d " e ' f`)).toBe(
-      "a &amp; b &lt; c &gt; d &quot; e &apos; f",
-    );
+    expect(xmlText(`a & b < c > d " e ' f`)).toBe("a &amp; b &lt; c &gt; d &quot; e &apos; f");
   });
 
   test("strips control characters XML 1.0 cannot represent at all", () => {
@@ -627,9 +620,7 @@ describe("editionChannel", () => {
       "edition",
     );
     expect(items(parsed).map((i) => i.title)).toEqual(["Newer"]);
-    expect(parsed["atom:link"]["@href"]).toBe(
-      "https://hn.example.com/rss/archive/2026-08-16",
-    );
+    expect(parsed["atom:link"]["@href"]).toBe("https://hn.example.com/rss/archive/2026-08-16");
     expect(parsed.link).toBe("https://hn.example.com/archive/2026-08-16");
   });
 
@@ -692,10 +683,7 @@ describe("GET /rss", () => {
     const etag = first.headers.get("etag")!;
     expect(etag).toMatch(/^"[0-9a-f]{32}"$/);
 
-    const second = await call(
-      rssRoute,
-      event("/rss", { headers: { "if-none-match": etag } }),
-    );
+    const second = await call(rssRoute, event("/rss", { headers: { "if-none-match": etag } }));
     expect(second.status).toBe(304);
     expect(await second.text()).toBe("");
     expect(second.headers.get("etag")).toBe(etag);
@@ -744,9 +732,7 @@ describe("GET /rss/archive/:date", () => {
       event("/rss/archive/2026-08-16", { params: { date: "2026-08-16" } }),
     );
     expect(res.status).toBe(200);
-    expect(items(parseFeed(await res.text(), "edition route"))[0]!.title).toBe(
-      "An archived story",
-    );
+    expect(items(parseFeed(await res.text(), "edition route"))[0]!.title).toBe("An archived story");
   });
 
   test("is cached for a day, since an edition is finished", async () => {
@@ -783,9 +769,7 @@ describe("feed discovery", () => {
     seedStory({ id: 1 });
 
     const html = await (await call(indexRoute, event("/"))).text();
-    expect(html).toContain(
-      '<link rel="alternate" type="application/rss+xml" href="/rss"',
-    );
+    expect(html).toContain('<link rel="alternate" type="application/rss+xml" href="/rss"');
     expect(html).toContain('<a href="/rss">RSS feed</a>');
   });
 
@@ -794,10 +778,7 @@ describe("feed discovery", () => {
     seedStory({ id: 1 });
 
     const html = await (
-      await call(
-        archiveDateRoute,
-        event("/archive/2026-08-16", { params: { date: "2026-08-16" } }),
-      )
+      await call(archiveDateRoute, event("/archive/2026-08-16", { params: { date: "2026-08-16" } }))
     ).text();
 
     const site = html.indexOf('href="/rss"');

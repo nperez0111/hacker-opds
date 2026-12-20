@@ -181,7 +181,7 @@ describe("renderArticle", () => {
     expectWellFormed(xml);
     expect(xml).toContain("Systems should be boring.");
     expect(xml).toContain("Sean Goedecke");
-    expect(xml).not.toContain("class=\"stub\"");
+    expect(xml).not.toContain('class="stub"');
   });
 
   test("carries the detected language onto the document", () => {
@@ -191,7 +191,10 @@ describe("renderArticle", () => {
   });
 
   test("emits a stub chapter when extraction failed", () => {
-    const xml = renderArticle(story(), article({ state: "failed", xhtml: "", error_code: "timeout", http_status: null }));
+    const xml = renderArticle(
+      story(),
+      article({ state: "failed", xhtml: "", error_code: "timeout", http_status: null }),
+    );
     expectWellFormed(xml);
     expect(xml).toContain("Article text unavailable");
     expect(xml).toContain("did not respond in time");
@@ -200,12 +203,18 @@ describe("renderArticle", () => {
   });
 
   test("names the HTTP status when there was one", () => {
-    const xml = renderArticle(story(), article({ state: "failed", xhtml: "", error_code: "http_error", http_status: 403 }));
+    const xml = renderArticle(
+      story(),
+      article({ state: "failed", xhtml: "", error_code: "http_error", http_status: 403 }),
+    );
     expect(xml).toContain("HTTP 403");
   });
 
   test("falls back to a stub for an unknown error code", () => {
-    const xml = renderArticle(story(), article({ state: "failed", xhtml: "", error_code: "weird_new_code" }));
+    const xml = renderArticle(
+      story(),
+      article({ state: "failed", xhtml: "", error_code: "weird_new_code" }),
+    );
     expectWellFormed(xml);
     expect(xml).toContain("could not be extracted");
     expect(xml).toContain("weird_new_code");
@@ -228,7 +237,14 @@ describe("renderArticle", () => {
 describe("renderThread", () => {
   const thread: CommentRow[] = [
     comment({ id: 1, depth: 0, sort_index: 0, author: "alice" }),
-    comment({ id: 2, depth: 1, parent_id: 1, sort_index: 1, author: "bob", created_at_i: T0 + 7200 }),
+    comment({
+      id: 2,
+      depth: 1,
+      parent_id: 1,
+      sort_index: 1,
+      author: "bob",
+      created_at_i: T0 + 7200,
+    }),
     comment({ id: 3, depth: 2, parent_id: 2, sort_index: 2, author: "carol" }),
     comment({ id: 4, depth: 5, parent_id: 3, sort_index: 3, author: "dave" }),
   ].map((c) => ({ ...c, root_id: 1 }));
@@ -283,7 +299,9 @@ describe("renderThread", () => {
 
   test("marks the submitter", () => {
     const xml = renderThread(story({ author: "bob" }), thread, 0);
-    expect(xml).toContain('<a class="who op" href="https://news.ycombinator.com/item?id=2">bob</a>');
+    expect(xml).toContain(
+      '<a class="who op" href="https://news.ycombinator.com/item?id=2">bob</a>',
+    );
     // Everyone else keeps the plain treatment.
     expect(xml).toContain('<a class="who" href="https://news.ycombinator.com/item?id=1">alice</a>');
   });
@@ -400,13 +418,16 @@ describe("bylineParts", () => {
 
 describe("stripLeadingHeading", () => {
   test("removes a leading heading that repeats the title", () => {
-    const out = stripLeadingHeading("<h2>Good system design</h2><p>Body.</p>", "Good system design");
+    const out = stripLeadingHeading(
+      "<h2>Good system design</h2><p>Body.</p>",
+      "Good system design",
+    );
     expect(out).toBe("<p>Body.</p>");
   });
 
   test("matches across punctuation, case and smart quotes", () => {
     const out = stripLeadingHeading(
-      '<h1>A Response to \u201cRISC-V\u201d</h1><p>Body.</p>',
+      "<h1>A Response to \u201cRISC-V\u201d</h1><p>Body.</p>",
       'A response to "RISC-V"',
     );
     expect(out).toBe("<p>Body.</p>");
@@ -457,7 +478,10 @@ describe("renderArticle deduplication", () => {
   });
 
   test("still shows a distinct author and site", () => {
-    const xml = renderArticle(story(), article({ author: "Jane", site: "Example", published: null }));
+    const xml = renderArticle(
+      story(),
+      article({ author: "Jane", site: "Example", published: null }),
+    );
     expectWellFormed(xml);
     expect(xml).toContain('<p class="meta">Jane \u00b7 Example</p>');
   });
@@ -516,7 +540,7 @@ describe("markQuotes", () => {
 });
 
 describe("linkFootnotes", () => {
-  const DEF = '<p>[1] https://example.com/paper</p>';
+  const DEF = "<p>[1] https://example.com/paper</p>";
 
   test("links a citation to the definition and the definition back to it", () => {
     const out = linkFootnotes(`<p>As shown in [1].</p>${DEF}`, 42);
@@ -608,10 +632,7 @@ describe("linkFootnotes", () => {
   });
 
   test("never rewrites inside code or pre, where [1] is an index", () => {
-    const out = linkFootnotes(
-      `<pre><code>xs[1]\n[1] = 2\n</code></pre><p>see [1]</p>${DEF}`,
-      1,
-    );
+    const out = linkFootnotes(`<pre><code>xs[1]\n[1] = 2\n</code></pre><p>see [1]</p>${DEF}`, 1);
     expect(out).toContain("<pre><code>xs[1]\n[1] = 2\n</code></pre>");
   });
 
@@ -621,7 +642,7 @@ describe("linkFootnotes", () => {
       1,
     );
     expect(out).toContain('<a href="https://a.example">paper [1] revised</a>');
-    expect(out).not.toContain("<a class=\"fnref\" href=\"#fn-1-1\">[1]</a></a>");
+    expect(out).not.toContain('<a class="fnref" href="#fn-1-1">[1]</a></a>');
   });
 
   test("does not treat a mid-sentence marker as a definition", () => {

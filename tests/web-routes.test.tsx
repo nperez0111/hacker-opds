@@ -60,7 +60,10 @@ function expectNoFetch(): void {
   }) as unknown as typeof fetch;
 }
 
-function event(path: string, opts: { cookie?: string; params?: Record<string, string>; headers?: Record<string, string> } = {}): H3Event {
+function event(
+  path: string,
+  opts: { cookie?: string; params?: Record<string, string>; headers?: Record<string, string> } = {},
+): H3Event {
   const headers: Record<string, string> = { ...opts.headers };
   if (opts.cookie) headers.cookie = opts.cookie;
   const ev = mockEvent(`http://localhost${path}`, { headers });
@@ -69,10 +72,7 @@ function event(path: string, opts: { cookie?: string; params?: Record<string, st
 }
 
 /** Every route under test returns a Response, synchronously or otherwise. */
-async function call(
-  handler: (ev: H3Event) => unknown,
-  ev: H3Event,
-): Promise<Response> {
+async function call(handler: (ev: H3Event) => unknown, ev: H3Event): Promise<Response> {
   const result = await handler(ev);
   if (!(result instanceof Response)) {
     throw new Error(`expected a Response, got ${typeof result}`);
@@ -219,7 +219,7 @@ describe("GET /assets/:file", () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toBe(asset.type);
       expect(res.headers.get("etag")).toBe(asset.etag);
-      expect(await res.text()).toBe(asset.body);
+      expect(asset.body).toBe(await res.text());
     }
   });
 
@@ -325,7 +325,7 @@ describe("GET /favicon.ico", () => {
     const asset = getWebAsset(FAVICON_ICO_NAME)!;
     const res = await call(faviconRoute, event(FAVICON_PATH));
     const body = new Uint8Array(await res.arrayBuffer());
-    expect(body).toEqual(asset.body as Uint8Array);
+    expect(asset.body).toEqual(body);
     expect(res.headers.get("etag")).toBe(asset.etag);
   });
 
@@ -423,7 +423,7 @@ describe("GET /", () => {
     const html = await first.text();
     expect(html).toContain("Previous edition");
     expect(html).toContain('data-theme="dark"');
-    expect((await (await load("theme=ink")).text())).toContain('data-theme="ink"');
+    expect(await (await load("theme=ink")).text()).toContain('data-theme="ink"');
     const repeat = await load("theme=dark");
     expect(repeat.headers.get("vary")).toContain("Cookie");
     expect(await repeat.text()).toBe(html);
@@ -519,12 +519,8 @@ describe("GET /archive", () => {
     seedEdition("2026-08-15");
 
     const html = await (await call(archiveIndexRoute, event("/archive"))).text();
-    expect(html.indexOf("/archive/2026-08-16")).toBeLessThan(
-      html.indexOf("/archive/2026-08-15"),
-    );
-    expect(html.indexOf("/archive/2026-08-15")).toBeLessThan(
-      html.indexOf("/archive/2026-08-14"),
-    );
+    expect(html.indexOf("/archive/2026-08-16")).toBeLessThan(html.indexOf("/archive/2026-08-15"));
+    expect(html.indexOf("/archive/2026-08-15")).toBeLessThan(html.indexOf("/archive/2026-08-14"));
   });
 
   test("says so when nothing has been built", async () => {

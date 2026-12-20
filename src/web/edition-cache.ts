@@ -16,7 +16,8 @@ function refresh(day: string) {
   // total_changes sees this connection's writes; data_version sees external
   // commits (e.g. a CLI backfill). Neither reads article or comment bodies.
   const local = db.query<{ n: number }, []>("SELECT total_changes() AS n").get()!.n;
-  const external = db.query<{ data_version: number }, []>("PRAGMA data_version").get()!.data_version;
+  const external = db.query<{ data_version: number }, []>("PRAGMA data_version").get()!
+    .data_version;
   const next = `${day}:${local}:${external}`;
   if (db !== connection || next !== revision) {
     connection = db;

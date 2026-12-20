@@ -126,7 +126,10 @@ export default defineTask({
         rows = await ingestEdition(date);
       } catch (err) {
         failed += 1;
-        log("prewarm").error({ date, ...errFields(err) }, `ingestion failed for ${date}; retrying next hour`);
+        log("prewarm").error(
+          { date, ...errFields(err) },
+          `ingestion failed for ${date}; retrying next hour`,
+        );
         continue;
       }
       ingested.push(date);

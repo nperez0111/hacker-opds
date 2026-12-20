@@ -78,7 +78,9 @@ function report(): void {
   const suffix = date ? ` (edition ${date})` : "";
   console.log(`data dir: ${dataDir()}${suffix}`);
   console.log(`  editions   ${count("SELECT count(*) AS n FROM editions")}`);
-  console.log(`  stories    ${count(`SELECT count(*) AS n FROM stories${scope.clause}`, ...scope.args)}`);
+  console.log(
+    `  stories    ${count(`SELECT count(*) AS n FROM stories${scope.clause}`, ...scope.args)}`,
+  );
   console.log(
     `  articles   ${count(
       `SELECT count(*) AS n FROM articles WHERE story_id IN (SELECT id FROM stories${scope.clause})`,
@@ -118,7 +120,9 @@ async function drop(paths: string[]): Promise<number> {
 
 if (!wantEpubs && !wantArticles && !wantComments && !wantImages) {
   report();
-  console.log("\nnothing selected. pass --epubs, --articles, --comments, --images, --content or --all");
+  console.log(
+    "\nnothing selected. pass --epubs, --articles, --comments, --images, --content or --all",
+  );
   process.exit(0);
 }
 

@@ -97,7 +97,11 @@ function seed(over: Partial<StoryRow> = {}): StoryRow {
   return row;
 }
 
-function event(path: string, params: Record<string, string>, headers: Record<string, string> = {}): H3Event {
+function event(
+  path: string,
+  params: Record<string, string>,
+  headers: Record<string, string> = {},
+): H3Event {
   const ev = mockEvent(`http://localhost${path}`, { headers });
   ev.context.params = params;
   return ev;
@@ -240,7 +244,7 @@ describe("storyCoverSvg", () => {
   });
 
   test("escapes markup in a title instead of emitting it", () => {
-    const svg = storyCoverSvg(story({ title: "Tags <b> & \"quotes\"" }));
+    const svg = storyCoverSvg(story({ title: 'Tags <b> & "quotes"' }));
     expect(svg).toContain("&lt;b&gt;");
     expect(svg).not.toContain("<b>");
   });
@@ -313,10 +317,7 @@ describe("rasteriseCover", () => {
     // with the bands and nothing else - which still looks plausible. A title
     // with ink in it compresses to noticeably more than one without.
     const withTitle = await rasteriseCover(storyCoverSvg(story()), 200);
-    const blank = await rasteriseCover(
-      storyCoverSvg(story({ title: " ", domain: null })),
-      200,
-    );
+    const blank = await rasteriseCover(storyCoverSvg(story({ title: " ", domain: null })), 200);
     expect(withTitle.byteLength).toBeGreaterThan(blank.byteLength * 1.2);
   });
 });
@@ -351,9 +352,9 @@ describe("cover caching", () => {
 
     expect(second.sha256).toBe(first.sha256);
     expect(assetRows()).toHaveLength(1);
-    expect(
-      getDb().query<{ n: number }, []>("SELECT count(*) AS n FROM asset_urls").get()!.n,
-    ).toBe(1);
+    expect(getDb().query<{ n: number }, []>("SELECT count(*) AS n FROM asset_urls").get()!.n).toBe(
+      1,
+    );
   });
 
   test("redraws when the story's title changes", async () => {
@@ -409,7 +410,10 @@ describe("cover caching", () => {
 describe("GET /cover/story/:file", () => {
   test("serves the cover with a strong ETag and an immutable policy", async () => {
     const s = seed();
-    const res = await call(storyCoverRoute, event(`/cover/story/${s.id}.png`, { file: `${s.id}.png` }));
+    const res = await call(
+      storyCoverRoute,
+      event(`/cover/story/${s.id}.png`, { file: `${s.id}.png` }),
+    );
 
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/png");
@@ -420,7 +424,10 @@ describe("GET /cover/story/:file", () => {
 
   test("answers 304 to a matching if-none-match", async () => {
     const s = seed();
-    const first = await call(storyCoverRoute, event(`/cover/story/${s.id}.png`, { file: `${s.id}.png` }));
+    const first = await call(
+      storyCoverRoute,
+      event(`/cover/story/${s.id}.png`, { file: `${s.id}.png` }),
+    );
     const etag = first.headers.get("etag") as string;
 
     const second = await call(
@@ -450,9 +457,9 @@ describe("GET /cover/story/:file", () => {
   });
 
   test("400s for a filename that is not a cover", async () => {
-    await expect(
-      call(storyCoverRoute, event("/x", { file: "1.jpg" })),
-    ).rejects.toBeInstanceOf(HTTPError);
+    await expect(call(storyCoverRoute, event("/x", { file: "1.jpg" }))).rejects.toBeInstanceOf(
+      HTTPError,
+    );
   });
 });
 

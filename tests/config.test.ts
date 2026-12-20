@@ -30,12 +30,8 @@ describe("resolveConfig", () => {
     expect(resolveConfig({ editionLagHours: "abc" }).editionLagHours).toBe(
       DEFAULTS.editionLagHours,
     );
-    expect(resolveConfig({ imageQuality: "" }).imageQuality).toBe(
-      DEFAULTS.imageQuality,
-    );
-    expect(resolveConfig({ respectRobots: "maybe" }).respectRobots).toBe(
-      DEFAULTS.respectRobots,
-    );
+    expect(resolveConfig({ imageQuality: "" }).imageQuality).toBe(DEFAULTS.imageQuality);
+    expect(resolveConfig({ respectRobots: "maybe" }).respectRobots).toBe(DEFAULTS.respectRobots);
   });
 
   test("accepts zero rather than treating it as absent", () => {
@@ -44,10 +40,9 @@ describe("resolveConfig", () => {
   });
 
   test("strips trailing slashes from publicBaseUrl", () => {
-    expect(
-      resolveConfig({ publicBaseUrl: "https://hn.example.com///" })
-        .publicBaseUrl,
-    ).toBe("https://hn.example.com");
+    expect(resolveConfig({ publicBaseUrl: "https://hn.example.com///" }).publicBaseUrl).toBe(
+      "https://hn.example.com",
+    );
   });
 });
 

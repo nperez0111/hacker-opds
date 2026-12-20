@@ -18,8 +18,7 @@ function isRenderable(item: CommentNode): boolean {
   if (!t) return false;
   const stripped = t.trim();
   if (!stripped) return false;
-  return stripped !== "[flagged]" && stripped !== "[dead]" &&
-    stripped !== "[delayed]";
+  return stripped !== "[flagged]" && stripped !== "[dead]" && stripped !== "[delayed]";
 }
 
 /**
@@ -29,10 +28,7 @@ function isRenderable(item: CommentNode): boolean {
  * reparented onto the nearest surviving ancestor, which is what HN itself
  * renders. `depth` therefore counts surviving ancestors, not raw tree depth.
  */
-export function flattenComments(
-  storyId: number,
-  tree: CommentNode,
-): CommentRow[] {
+export function flattenComments(storyId: number, tree: CommentNode): CommentRow[] {
   const out: CommentRow[] = [];
   let sort = 0;
 
@@ -78,8 +74,15 @@ export function saveComments(storyId: number, rows: CommentRow[]): void {
     );
     for (const r of rows) {
       ins.run(
-        r.id, r.story_id, r.parent_id, r.root_id, r.depth,
-        r.sort_index, r.author, r.created_at_i, r.text_html,
+        r.id,
+        r.story_id,
+        r.parent_id,
+        r.root_id,
+        r.depth,
+        r.sort_index,
+        r.author,
+        r.created_at_i,
+        r.text_html,
       );
     }
   });
@@ -87,9 +90,7 @@ export function saveComments(storyId: number, rows: CommentRow[]): void {
 
 export function getComments(storyId: number): CommentRow[] {
   return getDb()
-    .query<CommentRow, [number]>(
-      "SELECT * FROM comments WHERE story_id = ? ORDER BY sort_index",
-    )
+    .query<CommentRow, [number]>("SELECT * FROM comments WHERE story_id = ? ORDER BY sort_index")
     .all(storyId);
 }
 

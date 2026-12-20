@@ -86,7 +86,7 @@ function articleDocument(html: string) {
   // Discourse marks replies with itemprop=comment, even in its crawler view.
   for (const node of document.querySelectorAll(
     '[itemprop~="comment"], [itemtype$="/Comment"], #disqus_thread, .comment-tree, ' +
-      'div#comments, section#comments, .comments-area, .comment-list, article .articlesByTag',
+      "div#comments, section#comments, .comments-area, .comment-list, article .articlesByTag",
   )) {
     node.remove();
   }
@@ -100,8 +100,10 @@ function fallbackBody(document: Document): string {
 
   // Some interactive pages lead with an iframe (removed by the EPUB
   // sanitizer) and put the actual description alongside it in an aside.
-  const description = document.querySelector('meta[property="og:description"]')
-    ?.getAttribute("content")?.trim();
+  const description = document
+    .querySelector('meta[property="og:description"]')
+    ?.getAttribute("content")
+    ?.trim();
   if (description && description.length >= 80) {
     const prefix = description.slice(0, 80);
     for (const p of document.querySelectorAll("main p")) {
@@ -112,26 +114,37 @@ function fallbackBody(document: Document): string {
 }
 
 /** Runs defuddle over raw HTML and normalises its output for the EPUB builder. */
-export async function defuddleHtml(
-  html: string,
-  url: string,
-): Promise<DefuddleResult> {
+export async function defuddleHtml(html: string, url: string): Promise<DefuddleResult> {
   const document = articleDocument(html);
   // A simulator's menus and button labels can masquerade as an article.
   // Preserve even a short explanation, and never reject an essay just
   // because it embeds a chart or a playable example.
   const main = document.querySelector("article, main, [role=main]") ?? document.body;
-  const interactive = !!main.querySelector('canvas, [role="application"], [contenteditable="true"], input[type="range"]')
-    || main.querySelectorAll('button, select, [role="button"]').length >= 5;
+  const interactive =
+    !!main.querySelector(
+      'canvas, [role="application"], [contenteditable="true"], input[type="range"]',
+    ) || main.querySelectorAll('button, select, [role="button"]').length >= 5;
   if (interactive) {
     const prose = Array.from(main.querySelectorAll("p, pre, blockquote, figcaption"))
-      .map(node => node.textContent?.trim()).join(" ");
+      .map((node) => node.textContent?.trim())
+      .join(" ");
     const text = main.textContent?.trim() ?? "";
     if (prose.length < 80 && (text.length < 600 || !/[.!?]\s+\w/.test(text))) {
-      return { interactive: true, xhtml: "", markdown: "", wordCount: 0,
-        title: clean(document.title), site: null, author: null, published: null, language: null };
+      return {
+        interactive: true,
+        xhtml: "",
+        markdown: "",
+        wordCount: 0,
+        title: clean(document.title),
+        site: null,
+        author: null,
+        published: null,
+        language: null,
+      };
     }
-    for (const node of main.querySelectorAll('button, select, input, [role="button"], [role="toolbar"]')) {
+    for (const node of main.querySelectorAll(
+      'button, select, input, [role="button"], [role="toolbar"]',
+    )) {
       node.remove();
     }
   }
@@ -171,7 +184,13 @@ export async function defuddleHtml(
 
   const fallback = toXhtmlFragment(fallbackBody(document), { baseUrl: url });
   const text = fallback ? md().turndown(fallback) : "";
-  return { ...parsed, interactive: interactive && !fallback, xhtml: fallback, markdown: text, wordCount: countWords(text) };
+  return {
+    ...parsed,
+    interactive: interactive && !fallback,
+    xhtml: fallback,
+    markdown: text,
+    wordCount: countWords(text),
+  };
 }
 
 /** Renders an Ask/Show/Tell HN self-post body as the article chapter. */
@@ -286,17 +305,32 @@ export async function extractArticle(story: StoryRow): Promise<ArticleRecord> {
  */
 export function hasContent(parsed: DefuddleResult): boolean {
   if (!parsed.xhtml.trim()) return false;
-  const text = parsed.xhtml.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  const text = parsed.xhtml
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!text) return /<img\b[^>]*\ssrc="https?:\/\/[^"]+"/i.test(parsed.xhtml);
   // Successful HTTP responses can be nothing but app or subscription UI.
   // Match whole short shells, not articles that mention the same phrases.
   if (text.length < 600) {
     if (/^(?:[^:]{1,60}:\s*)?loading(?:\.{1,3}|…)?$/i.test(text)) return false;
-    if (/^(?:please |you need to )?enable javascript to (?:run|use|view|continue)\b[^.!?]*[.!]?$/i.test(text)) return false;
-    if (text.startsWith("You signed in with another tab or window.") &&
-        text.endsWith("Reload to refresh your session. Dismiss alert")) return false;
-    if (text.startsWith("Global news &") && text.includes("FirstFT:") &&
-        text.endsWith("our digitised print edition")) return false;
+    if (
+      /^(?:please |you need to )?enable javascript to (?:run|use|view|continue)\b[^.!?]*[.!]?$/i.test(
+        text,
+      )
+    )
+      return false;
+    if (
+      text.startsWith("You signed in with another tab or window.") &&
+      text.endsWith("Reload to refresh your session. Dismiss alert")
+    )
+      return false;
+    if (
+      text.startsWith("Global news &") &&
+      text.includes("FirstFT:") &&
+      text.endsWith("our digitised print edition")
+    )
+      return false;
   }
   return true;
 }

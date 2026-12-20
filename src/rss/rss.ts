@@ -99,6 +99,7 @@ export interface RssChannel {
  * arbitrary web pages, and a single stray form feed inside a <pre> block would
  * take the entire feed from "one odd item" to "does not parse".
  */
+// eslint-disable-next-line no-control-regex -- XML 1.0 forbids these control characters.
 const ILLEGAL_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g;
 
 /**
@@ -176,9 +177,7 @@ function itemTag(item: RssItem): string {
   }
 
   if (item.content) {
-    lines.push(
-      `      <content:encoded>${xmlText(item.content)}</content:encoded>`,
-    );
+    lines.push(`      <content:encoded>${xmlText(item.content)}</content:encoded>`);
   }
 
   lines.push("    </item>");

@@ -31,7 +31,9 @@ export interface RecordingClock {
   reset(): void;
 }
 
-export function recordingClock(opts: { yieldToLoop?: boolean; start?: number } = {}): RecordingClock {
+export function recordingClock(
+  opts: { yieldToLoop?: boolean; start?: number } = {},
+): RecordingClock {
   const yieldToLoop = opts.yieldToLoop ?? true;
   const start = opts.start ?? 1_700_000_000_000;
   const waits: number[] = [];

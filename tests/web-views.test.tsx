@@ -154,12 +154,7 @@ async function renderPage(
   const path = opts.path ?? "/";
   return asResponse(
     <html {...pageAttrs({ prefs })}>
-      <Shell
-        title={opts.title ?? "Today"}
-        prefs={prefs}
-        path={path}
-        description={opts.description}
-      >
+      <Shell title={opts.title ?? "Today"} prefs={prefs} path={path} description={opts.description}>
         {body}
       </Shell>
     </html>,
@@ -274,9 +269,7 @@ describe("pageAttrs", () => {
 
   test("omits headers when no cache-control is given", () => {
     expect(pageAttrs({ prefs: preferences() })).not.toHaveProperty("headers");
-    expect(
-      pageAttrs({ prefs: preferences(), cacheControl: "no-cache" }),
-    ).toMatchObject({
+    expect(pageAttrs({ prefs: preferences(), cacheControl: "no-cache" })).toMatchObject({
       headers: { "cache-control": "no-cache" },
     });
   });
@@ -370,9 +363,7 @@ describe("Shell - document", () => {
 describe("Shell - theme", () => {
   test("carries the resolved theme on the html element", async () => {
     expect(await renderPage(<OfflineView />, { theme: "dark" })).toContain('data-theme="dark"');
-    expect(await renderPage(<OfflineView />, { theme: "light" })).toContain(
-      'data-theme="light"',
-    );
+    expect(await renderPage(<OfflineView />, { theme: "light" })).toContain('data-theme="light"');
     expect(await renderPage(<OfflineView />, { theme: "auto" })).toContain('data-theme="auto"');
   });
 
@@ -548,7 +539,7 @@ describe("Shell - head metadata", () => {
 
   test("escapes a hostile title", async () => {
     const html = await renderPage(<OfflineView />, {
-      title: '</title><script>alert(1)</script>',
+      title: "</title><script>alert(1)</script>",
     });
     expect(html).not.toContain("<script>alert(1)</script>");
     expect(html).toContain("&lt;script&gt;");
@@ -584,7 +575,9 @@ describe("EditionView", () => {
 
   test("heads the edition with its exact date", async () => {
     const main = mainOf(
-      await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />),
+      await renderPage(
+        <EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />,
+      ),
     );
     expect(main).toContain('<h1 class="page-title">Sunday, 16 August 2026</h1>');
   });
@@ -606,7 +599,9 @@ describe("EditionView", () => {
 
   test("counts the stories", async () => {
     const main = mainOf(
-      await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />),
+      await renderPage(
+        <EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />,
+      ),
     );
     expect(main).toContain("3 stories");
     const one = mainOf(
@@ -625,7 +620,9 @@ describe("EditionView", () => {
 
   test("offers the whole edition as one download", async () => {
     const main = mainOf(
-      await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />),
+      await renderPage(
+        <EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />,
+      ),
     );
     expect(main).toContain('href="/epub/edition/2026-08-16.epub"');
     expect(main).toContain("Download this edition (3 stories, EPUB)");
@@ -633,14 +630,18 @@ describe("EditionView", () => {
 
   test("does not offer a download for an edition with nothing in it", async () => {
     const main = mainOf(
-      await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={[]} save={SAVE} />),
+      await renderPage(
+        <EditionView date="2026-08-16" today="2026-08-16" stories={[]} save={SAVE} />,
+      ),
     );
     expect(main).not.toContain("/epub/edition/");
   });
 
   test("ranks the rows by position, one-based", async () => {
     const main = mainOf(
-      await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />),
+      await renderPage(
+        <EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />,
+      ),
     );
     expect(main).toContain('<span class="rank">01</span>');
     expect(main).toContain('<span class="rank">02</span>');
@@ -651,7 +652,9 @@ describe("EditionView", () => {
   test("makes the whole row one link to the story page", async () => {
     // An e-reader's touch layer is imprecise; the target is the entire block.
     const main = mainOf(
-      await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />),
+      await renderPage(
+        <EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />,
+      ),
     );
     expect(main).toContain('<a class="story-link" href="/story/1">');
     expect(main).toContain('<a class="story-link" href="/story/3">');
@@ -660,7 +663,9 @@ describe("EditionView", () => {
 
   test("prints the title and the meta line for each row", async () => {
     const main = mainOf(
-      await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />),
+      await renderPage(
+        <EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />,
+      ),
     );
     expect(main).toContain('<span class="story-title">First story</span>');
     expect(main).toContain('<span class="source">seangoedecke.com</span>');
@@ -674,7 +679,9 @@ describe("EditionView", () => {
 
   test("says how long a row takes to read, but never says 'read' about it", async () => {
     const main = mainOf(
-      await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />),
+      await renderPage(
+        <EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />,
+      ),
     );
     /*
      * The short spelling. On a 34rem meta line already carrying a domain, a
@@ -699,7 +706,7 @@ describe("EditionView", () => {
     );
     expect(main).not.toContain("min");
     expect(main).toContain('957<span class="unit"> points</span>');
-    expect(main).toContain('208 comments</a>');
+    expect(main).toContain("208 comments</a>");
   });
 
   test("escapes a hostile story title", async () => {
@@ -719,7 +726,9 @@ describe("EditionView", () => {
 
   test("says so when an edition has no stories", async () => {
     const main = mainOf(
-      await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={[]} save={SAVE} />),
+      await renderPage(
+        <EditionView date="2026-08-16" today="2026-08-16" stories={[]} save={SAVE} />,
+      ),
     );
     expect(main).toContain("This edition has no stories yet.");
     expect(main).not.toContain("<ol");
@@ -732,7 +741,9 @@ describe("EditionView - offline save list", () => {
 
   test("carries a valid JSON array on the save button", async () => {
     const main = mainOf(
-      await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />),
+      await renderPage(
+        <EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />,
+      ),
     );
     const raw = attr(main, "data-save-edition");
     expect(raw).not.toBeNull();
@@ -742,20 +753,19 @@ describe("EditionView - offline save list", () => {
 
   test("is the archive URL plus one story page each, in order", async () => {
     const main = mainOf(
-      await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />),
+      await renderPage(
+        <EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />,
+      ),
     );
     const urls = JSON.parse(attr(main, "data-save-edition") as string) as string[];
-    expect(urls).toEqual([
-      "/archive/2026-08-16",
-      "/story/11",
-      "/story/22",
-      "/story/33",
-    ]);
+    expect(urls).toEqual(["/archive/2026-08-16", "/story/11", "/story/22", "/story/33"]);
   });
 
   test("every entry is a same-site path the worker can fetch", async () => {
     const main = mainOf(
-      await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />),
+      await renderPage(
+        <EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />,
+      ),
     );
     const urls = JSON.parse(attr(main, "data-save-edition") as string) as string[];
     for (const url of urls) {
@@ -766,7 +776,9 @@ describe("EditionView - offline save list", () => {
 
   test("every story on the page is in the list", async () => {
     const main = mainOf(
-      await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />),
+      await renderPage(
+        <EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />,
+      ),
     );
     const urls = JSON.parse(attr(main, "data-save-edition") as string) as string[];
     for (const s of stories) expect(urls).toContain(`/story/${s.id}`);
@@ -775,7 +787,9 @@ describe("EditionView - offline save list", () => {
 
   test("the controls start hidden, for the reader with no worker", async () => {
     const main = mainOf(
-      await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />),
+      await renderPage(
+        <EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />,
+      ),
     );
     expect(main).toContain("data-offline-ui");
     expect(main).toContain("hidden");
@@ -784,11 +798,11 @@ describe("EditionView - offline save list", () => {
 
   test("still emits a well-formed list for an empty edition", async () => {
     const main = mainOf(
-      await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={[]} save={SAVE} />),
+      await renderPage(
+        <EditionView date="2026-08-16" today="2026-08-16" stories={[]} save={SAVE} />,
+      ),
     );
-    expect(JSON.parse(attr(main, "data-save-edition") as string)).toEqual([
-      "/archive/2026-08-16",
-    ]);
+    expect(JSON.parse(attr(main, "data-save-edition") as string)).toEqual(["/archive/2026-08-16"]);
   });
 });
 
@@ -797,7 +811,9 @@ describe("EditionView - what the save button costs", () => {
 
   async function render(): Promise<string> {
     return mainOf(
-      await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />),
+      await renderPage(
+        <EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />,
+      ),
     );
   }
 
@@ -847,7 +863,9 @@ describe("EditionView - the saved marker", () => {
 
   async function render(): Promise<string> {
     return mainOf(
-      await renderPage(<EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />),
+      await renderPage(
+        <EditionView date="2026-08-16" today="2026-08-16" stories={stories} save={SAVE} />,
+      ),
     );
   }
 
@@ -924,7 +942,7 @@ describe("ArchiveView", () => {
   test("says so when there are no editions", async () => {
     const main = mainOf(await renderPage(<ArchiveView editions={[]} today="2026-08-16" />));
     expect(main).toContain("No editions have been built yet.");
-    expect(main).not.toContain("<ul class=\"editions\"");
+    expect(main).not.toContain('<ul class="editions"');
   });
 });
 
@@ -953,9 +971,7 @@ describe("StoryView", () => {
   });
 
   test("prints the byline when extraction produced one", async () => {
-    expect(await render()).toContain(
-      "Sean Goedecke \u00b7 seangoedecke.com \u00b7 2025-08-01",
-    );
+    expect(await render()).toContain("Sean Goedecke \u00b7 seangoedecke.com \u00b7 2025-08-01");
   });
 
   test("omits the byline entirely when there is nothing to say", async () => {
@@ -1175,9 +1191,7 @@ describe("NotFoundView", () => {
   });
 
   test("escapes a hostile message", async () => {
-    const main = mainOf(
-      await renderPage(<NotFoundView message="<script>alert(1)</script>" />),
-    );
+    const main = mainOf(await renderPage(<NotFoundView message="<script>alert(1)</script>" />));
     expect(main).not.toContain("<script>alert(1)</script>");
     expect(main).toContain("&lt;script&gt;");
   });

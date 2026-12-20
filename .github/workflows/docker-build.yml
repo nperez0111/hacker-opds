@@ -18,7 +18,7 @@ on:
       - main
   workflow_dispatch:
   schedule:
-    # Weekly rebuild. The Dockerfile installs tzdata from Debian, and the IANA
+    # Weekly rebuild. The Dockerfile installs tzdata from Alpine, and the IANA
     # zone database changes several times a year; an image built once would
     # keep cutting editions against whatever the rules were on build day.
     - cron: "24 0 * * 1"
@@ -46,27 +46,34 @@ jobs:
           bun-version-file: .bun-version
 
       - run: bun install --frozen-lockfile
-      - name: Typecheck
-        run: bun run typecheck
+      - run: bun check
+      - run: bun fmt --check
+      - run: bun lint
 
-      # Exercise the production browser image instead of launching Chromium
-      # directly on a runner that restricts unprivileged user namespaces.
-      - name: Start isolated browser for fixture replay
+      # Exercise the production Chromium and Playwright together. Fixture
+      # interception stays in the test process, outside the private HTTP API.
+      # Install for musl without copying the runner's glibc node_modules.
+      - name: Build and test the standalone reader with the browser image
         run: |
           docker build -f Dockerfile.browser -t browser-test .
-          docker run -d --init --name browser-test -p 127.0.0.1:3000:3000 browser-test \
-            node node_modules/playwright-core/cli.js run-server --host 0.0.0.0 \
-            --port 3000 --allowed-hosts 127.0.0.1:3000 --max-clients 1
-          curl -fsS --retry 10 --retry-connrefused --retry-all-errors --retry-delay 1 http://127.0.0.1:3000/
-
-      # The suite makes no network requests: HTTP responses are replayed from
-      # tests/fixtures and the cache throws on a miss, so a test that grows a
-      # live fetch fails here rather than passing until GitHub's egress or the
-      # upstream site has a bad day.
-      - name: Test
-        env:
-          PLAYWRIGHT_WS_ENDPOINT: ws://127.0.0.1:3000/
-        run: bun test
+          docker build --target aot -t reader-test .
+          docker network create smoke
+          trap 'docker rm -fv reader browser; docker network rm smoke' EXIT
+          docker run -d --init --name browser --network smoke browser-test
+          docker run -d --name reader --network smoke -e TEST=1 -e BROWSER_URL=http://browser:3000 reader-test
+          docker exec browser curl -fsS --retry 5 --retry-connrefused http://reader:3000/healthz
+          docker exec reader reader health
+          docker exec browser curl -fsS --json '{"url":"http://reader:3000/"}' http://127.0.0.1:3000/render -o /dev/null
+          docker cp reader:/usr/local/bin/reader "$RUNNER_TEMP/reader"
+          git archive --add-file="$RUNNER_TEMP/reader" HEAD | docker run --rm -i --init browser-test sh -ec '
+            cd "$(mktemp -d)"
+            tar -xf -
+            mkdir -p .output
+            mv reader .output/reader
+            bun install --frozen-lockfile
+            bun test
+            bun run test:aot
+          '
 
   build-and-push-image:
     needs: test
@@ -77,6 +84,10 @@ jobs:
           - component: reader
             file: Dockerfile
             flavor: latest=auto
+          - component: aot
+            file: Dockerfile
+            target: aot
+            flavor: prefix=aot-,onlatest=true
           - component: browser
             file: Dockerfile.browser
             flavor: prefix=browser-,onlatest=true
@@ -142,19 +153,13 @@ jobs:
             org.opencontainers.image.title=hacker-opds ${{ matrix.component }}
             org.opencontainers.image.description=Top Hacker News stories as EPUBs over OPDS and articles over RSS, for e-ink readers
 
-      # One source of truth for the runtime version. The Dockerfile keeps its
-      # own default so a plain `docker build` still works, but CI passes the
-      # file so the image and the job that tested it cannot drift apart.
-      - name: Read Bun version
-        id: bun
-        run: echo "version=$(cat .bun-version)" >> "$GITHUB_OUTPUT"
-
       - name: Build and push Docker image
         id: build-and-push
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
         with:
           context: .
           file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
           # arm64 is emulated, and on a pull request the only question being
           # asked is whether the Dockerfile still builds, which one
           # architecture answers.
@@ -167,7 +172,6 @@ jobs:
           # to tell which commit a running container was built from.
           build-args: |
             GIT_SHA=${{ github.sha }}
-            BUN_VERSION=${{ steps.bun.outputs.version }}
           cache-from: type=gha,scope=${{ matrix.component }}
           cache-to: type=gha,scope=${{ matrix.component }},mode=max
 
@@ -202,7 +206,7 @@ jobs:
     permissions: {}
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
-      - name: Deploy both images to Portainer
+      - name: Deploy reader and browser to Portainer
         # Only for pushes to main. A tag build publishes an image but does not
         # move what production runs, and the weekly rebuild produces an image
         # identical in every way that matters, so neither should trigger a

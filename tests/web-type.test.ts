@@ -134,9 +134,7 @@ describe("cookieValue", () => {
 
 describe("preferenceCookie", () => {
   test("emits a site-wide, year-long, lax cookie", () => {
-    expect(preferenceCookie("size", "l")).toBe(
-      "size=l; Path=/; Max-Age=31536000; SameSite=Lax",
-    );
+    expect(preferenceCookie("size", "l")).toBe("size=l; Path=/; Max-Age=31536000; SameSite=Lax");
   });
 
   test("Max-Age is a year, so a preference outlives a session", () => {
@@ -395,9 +393,7 @@ describe("TYPE_CSS", () => {
   });
 
   test("has no unbalanced braces, so concatenating it cannot swallow SITE_CSS", () => {
-    expect((TYPE_RULES.match(/\{/g) ?? []).length).toBe(
-      (TYPE_RULES.match(/\}/g) ?? []).length,
-    );
+    expect((TYPE_RULES.match(/\{/g) ?? []).length).toBe((TYPE_RULES.match(/\}/g) ?? []).length);
   });
 
   test("declares no @charset, which is only legal at the top of a sheet", () => {
@@ -416,7 +412,7 @@ describe("TYPE_CSS", () => {
    * make every one of them a no-op.
    */
   test("comes after the base rules it overrides", () => {
-    expect(SITE_CSS.indexOf(':root[data-size=')).toBeGreaterThan(
+    expect(SITE_CSS.indexOf(":root[data-size=")).toBeGreaterThan(
       SITE_CSS.indexOf("line-height: 1.55;"),
     );
   });
@@ -446,9 +442,7 @@ describe("GET /settings - size and spacing", () => {
    * carrying a whole configuration would do.
    */
   test("sets all four preferences in one request, as four Set-Cookie headers", async () => {
-    const res = await call(
-      "/settings?font=literata&theme=dark&size=xl&spacing=loose&to=%2F",
-    );
+    const res = await call("/settings?font=literata&theme=dark&size=xl&spacing=loose&to=%2F");
     const cookies = res.headers.getSetCookie();
     expect(cookies.length).toBe(4);
     expect(cookies).toContain(textSizeCookie("xl"));

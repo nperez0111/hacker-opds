@@ -134,9 +134,9 @@ describe("estimateStoryPageBytes", () => {
   test("never goes below the shell on nonsensical input", () => {
     // Every input is a SQLite aggregate, and a COALESCE that stopped covering
     // a case would otherwise reach a reader as a negative megabyte count.
-    expect(
-      estimateStoryPageBytes({ articleBytes: -1, commentBytes: -1, commentCount: -1 }),
-    ).toBe(PAGE_SHELL_BYTES);
+    expect(estimateStoryPageBytes({ articleBytes: -1, commentBytes: -1, commentCount: -1 })).toBe(
+      PAGE_SHELL_BYTES,
+    );
   });
 });
 
@@ -187,10 +187,7 @@ describe("estimateEditionSave", () => {
     seedComment(11, 1, body);
 
     expect(estimateEditionSave(DATE).storageBytes).toBe(
-      estimateEditionPageBytes(1) +
-        PAGE_SHELL_BYTES +
-        utf8(body) * 2 +
-        COMMENT_CHROME_BYTES * 2,
+      estimateEditionPageBytes(1) + PAGE_SHELL_BYTES + utf8(body) * 2 + COMMENT_CHROME_BYTES * 2,
     );
   });
 

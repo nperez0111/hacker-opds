@@ -127,7 +127,10 @@ export async function composeStoryEpub(story: StoryRow, maxWaitMs?: number): Pro
   // Images are pulled in at build time rather than at extraction time so the
   // stored article stays the canonical source text, and so a rebuild picks up
   // any change to the image pipeline without a re-extract.
-  const art = await embedImages(renderArticle(story, article, { threads: threads.length }), story.id);
+  const art = await embedImages(
+    renderArticle(story, article, { threads: threads.length }),
+    story.id,
+  );
   if (art.embedded || art.failed) {
     log("build").debug(
       { storyId: story.id, embedded: art.embedded, failed: art.failed },
@@ -191,36 +194,38 @@ export async function composeStoryEpub(story: StoryRow, maxWaitMs?: number): Pro
     });
   }
 
-  return await buildEpub({
-    metadata: {
-      identifier: `urn:hn:story:${story.id}`,
-      title: story.title,
-      language: article.language || "en",
-      creator: bookAuthor(story),
-      publisher: "Hacker News",
-      source: story.url ?? `${HN_ITEM}${story.id}`,
-      date: new Date(story.created_at_i * 1000).toISOString(),
-      series: "Hacker News",
-      seriesIndex: seriesIndex(story.edition_date, story.rank),
-      custom: {
-        "hn:id": String(story.id),
-        "hn:score": String(story.points),
-        "hn:comments": String(story.num_comments),
-        "hn:domain": story.domain ?? "news.ycombinator.com",
-        "hn:url": story.url ?? `${HN_ITEM}${story.id}`,
-        "hn:edition": story.edition_date,
-        "hn:rank": String(story.rank),
+  return await buildEpub(
+    {
+      metadata: {
+        identifier: `urn:hn:story:${story.id}`,
+        title: story.title,
+        language: article.language || "en",
+        creator: bookAuthor(story),
+        publisher: "Hacker News",
+        source: story.url ?? `${HN_ITEM}${story.id}`,
+        date: new Date(story.created_at_i * 1000).toISOString(),
+        series: "Hacker News",
+        seriesIndex: seriesIndex(story.edition_date, story.rank),
+        custom: {
+          "hn:id": String(story.id),
+          "hn:score": String(story.points),
+          "hn:comments": String(story.num_comments),
+          "hn:domain": story.domain ?? "news.ycombinator.com",
+          "hn:url": story.url ?? `${HN_ITEM}${story.id}`,
+          "hn:edition": story.edition_date,
+          "hn:rank": String(story.rank),
+        },
       },
+      resources,
+      toc,
+      coverId: COVER_ID,
     },
-    resources,
-    toc,
-    coverId: COVER_ID,
-  },
-  // Pin the clock to the story's own submission time. Editions are immutable
-  // and artifacts are content-addressed (the ETag derives from the sha256),
-  // so a wall-clock `dcterms:modified` would make every rebuild of identical
-  // input produce different bytes.
-  new Date(story.created_at_i * 1000));
+    // Pin the clock to the story's own submission time. Editions are immutable
+    // and artifacts are content-addressed (the ETag derives from the sha256),
+    // so a wall-clock `dcterms:modified` would make every rebuild of identical
+    // input produce different bytes.
+    new Date(story.created_at_i * 1000),
+  );
 }
 
 /**

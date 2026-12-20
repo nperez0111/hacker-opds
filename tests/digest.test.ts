@@ -143,9 +143,9 @@ function seedThreeStories(): StoryRow[] {
 
 function markStoriesReady(date = DATE): void {
   const db = getDb();
-  for (const { id } of db.query<{ id: number }, [string]>(
-    "SELECT id FROM stories WHERE edition_date = ?",
-  ).all(date)) {
+  for (const { id } of db
+    .query<{ id: number }, [string]>("SELECT id FROM stories WHERE edition_date = ?")
+    .all(date)) {
     db.query(
       `INSERT INTO builds (kind, build_key, state, started_at, finished_at, path, bytes, sha256, error)
        VALUES ('story', ?, 'ready', 1, 2, '/dev/null', 1, 'x', NULL)`,
@@ -283,7 +283,9 @@ describe("composeEditionEpub", () => {
     const { text } = await openEpub(await composeEditionEpub(DATE, stories));
     const contents = await text("OEBPS/contents.xhtml");
 
-    expect(contents).toContain('412 points · <a href="s001-c.xhtml">9 comments</a> · <span class="time">5 min</span>');
+    expect(contents).toContain(
+      '412 points · <a href="s001-c.xhtml">9 comments</a> · <span class="time">5 min</span>',
+    );
     // The short spelling, matching the web rows rather than the front matter's
     // raw word count.
     expect(contents).not.toContain("min read");
@@ -456,7 +458,7 @@ describe("buildEditionEpub", () => {
     expect(row.path).toContain(`edition-${DATE}.epub`);
     expect(row.sha256).toMatch(/^[0-9a-f]{64}$/);
     expect(await Bun.file(row.path!).exists()).toBe(true);
-    expect((await Bun.file(row.path!).arrayBuffer()).byteLength).toBe(row.bytes);
+    expect(row.bytes).toBe((await Bun.file(row.path!).arrayBuffer()).byteLength);
   });
 
   test("references the cover from the edition so retention cannot orphan it", async () => {
@@ -584,9 +586,9 @@ describe("GET /epub/edition/:file", () => {
   });
 
   test("404s for a date this archive does not hold", async () => {
-    await expect(
-      call(editionEpubRoute, event({ file: "2020-01-01.epub" })),
-    ).rejects.toMatchObject({ status: 404 });
+    await expect(call(editionEpubRoute, event({ file: "2020-01-01.epub" }))).rejects.toMatchObject({
+      status: 404,
+    });
   });
 
   test("400s for anything that is not a dated EPUB", async () => {

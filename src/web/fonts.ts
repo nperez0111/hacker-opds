@@ -29,23 +29,13 @@
 import type { H3Event } from "nitro/h3";
 
 import { cookieValue, PREFERENCE_MAX_AGE, preferenceCookie } from "~/web/cookie";
-import {
-  FONT_FACE_FILES,
-  FONT_UNICODE_RANGE,
-  type FontFaceFiles,
-} from "~/web/font-files";
+import { FONT_FACE_FILES, FONT_UNICODE_RANGE, type FontFaceFiles } from "~/web/font-files";
 
 /* ------------------------------------------------------------------ */
 /* registry                                                            */
 /* ------------------------------------------------------------------ */
 
-export type FontId =
-  | "charis"
-  | "literata"
-  | "bookerly"
-  | "georgia"
-  | "atkinson"
-  | "system-sans";
+export type FontId = "charis" | "literata" | "bookerly" | "georgia" | "atkinson" | "system-sans";
 
 export interface FontEntry {
   /** URL-safe slug. This is the cookie value and the `data-font` attribute. */

@@ -170,8 +170,12 @@ export function Shell(props: ShellProps) {
         <title>{fullTitle}</title>
         <link rel="stylesheet" href={CSS_URL} />
         <link rel="stylesheet" href={FONT_CSS_URL} />
-        {headline ? <link rel="preload" href={headline} as="font" type="font/woff2" crossOrigin="anonymous" /> : null}
-        {prose ? <link rel="preload" href={prose} as="font" type="font/woff2" crossOrigin="anonymous" /> : null}
+        {headline ? (
+          <link rel="preload" href={headline} as="font" type="font/woff2" crossOrigin="anonymous" />
+        ) : null}
+        {prose ? (
+          <link rel="preload" href={prose} as="font" type="font/woff2" crossOrigin="anonymous" />
+        ) : null}
         <script src={APP_JS_URL} defer></script>
         {description ? <meta name="description" content={description} /> : null}
         {/*
@@ -210,7 +214,10 @@ export function Shell(props: ShellProps) {
          * paints browser chrome around the page should match the page, and with
          * a server-resolved theme we already know which one it is.
          */}
-        <meta name="color-scheme" content={theme === "auto" ? "light dark" : theme === "ink" ? "light" : theme} />
+        <meta
+          name="color-scheme"
+          content={theme === "auto" ? "light dark" : theme === "ink" ? "light" : theme}
+        />
         {/*
          * theme-color paints the browser's own chrome - Chrome's address bar on
          * Android, the status bar of an installed app - and until now the
@@ -265,10 +272,13 @@ export function Shell(props: ShellProps) {
          * only the first autodiscovered feed must find the live one. The dated
          * feed follows for anything that offers a choice.
          */}
-        <link rel="alternate" type={RSS_TYPE} href={RSS_HREF} title={`${SITE_NAME} \u2014 latest stories`} />
-        {feed ? (
-          <link rel="alternate" type={RSS_TYPE} href={feed.href} title={feed.title} />
-        ) : null}
+        <link
+          rel="alternate"
+          type={RSS_TYPE}
+          href={RSS_HREF}
+          title={`${SITE_NAME} \u2014 latest stories`}
+        />
+        {feed ? <link rel="alternate" type={RSS_TYPE} href={feed.href} title={feed.title} /> : null}
       </head>
       <body>
         <a class="skip" href="#main">
@@ -291,7 +301,13 @@ export function Shell(props: ShellProps) {
                 </a>
               ))}
               <form class="quick-search" method="GET" action="/search" role="search">
-                <input type="search" name="q" placeholder="Search stories" aria-label="Search stories" maxLength={256} />
+                <input
+                  type="search"
+                  name="q"
+                  placeholder="Search stories"
+                  aria-label="Search stories"
+                  maxLength={256}
+                />
                 <kbd>/</kbd>
               </form>
               <a href={`#${SETTINGS_ID}`}>Settings</a>

@@ -87,7 +87,11 @@ describe("hostOf", () => {
 });
 
 describe("bookAuthor", () => {
-  const linked = { url: "https://seangoedecke.com/good-system-design/", domain: "seangoedecke.com", author: "tosh" };
+  const linked = {
+    url: "https://seangoedecke.com/good-system-design/",
+    domain: "seangoedecke.com",
+    author: "tosh",
+  };
 
   test("attributes a linked story to its source domain, not the submitter", () => {
     expect(bookAuthor(linked)).toBe("seangoedecke.com");

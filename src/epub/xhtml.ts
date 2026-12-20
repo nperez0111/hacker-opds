@@ -15,19 +15,85 @@ import type { Element, Root, RootContent } from "hast";
  */
 
 const ALLOWED_TAGS = [
-  "a", "abbr", "b", "blockquote", "br", "caption", "cite", "code", "col",
-  "colgroup", "dd", "del", "dfn", "div", "dl", "dt", "em", "figcaption",
-  "figure", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "i", "img", "ins",
-  "kbd", "li", "mark", "ol", "p", "pre", "q", "s", "samp", "section",
-  "small", "span", "strong", "sub", "sup", "table", "tbody", "td", "tfoot",
-  "th", "thead", "tr", "u", "ul", "var", "wbr",
+  "a",
+  "abbr",
+  "b",
+  "blockquote",
+  "br",
+  "caption",
+  "cite",
+  "code",
+  "col",
+  "colgroup",
+  "dd",
+  "del",
+  "dfn",
+  "div",
+  "dl",
+  "dt",
+  "em",
+  "figcaption",
+  "figure",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "hr",
+  "i",
+  "img",
+  "ins",
+  "kbd",
+  "li",
+  "mark",
+  "ol",
+  "p",
+  "pre",
+  "q",
+  "s",
+  "samp",
+  "section",
+  "small",
+  "span",
+  "strong",
+  "sub",
+  "sup",
+  "table",
+  "tbody",
+  "td",
+  "tfoot",
+  "th",
+  "thead",
+  "tr",
+  "u",
+  "ul",
+  "var",
+  "wbr",
 ];
 
 /** Elements whose entire subtree is meaningless in an offline e-book. */
 const DROP_SUBTREE = new Set([
-  "script", "style", "noscript", "iframe", "object", "embed", "form",
-  "input", "button", "select", "textarea", "svg", "canvas", "template",
-  "video", "audio", "map", "area", "dialog", "menu",
+  "script",
+  "style",
+  "noscript",
+  "iframe",
+  "object",
+  "embed",
+  "form",
+  "input",
+  "button",
+  "select",
+  "textarea",
+  "svg",
+  "canvas",
+  "template",
+  "video",
+  "audio",
+  "map",
+  "area",
+  "dialog",
+  "menu",
 ]);
 
 export const EPUB_SANITIZE_SCHEMA: Schema = {
@@ -101,9 +167,7 @@ function dropEmpty(tree: Root): void {
       node.children = prune(node.children) as typeof node.children;
       if (node.tagName !== "p" && node.tagName !== "div") return true;
       if (node.children.length === 0) return false;
-      return node.children.some(
-        (c) => c.type !== "text" || c.value.trim() !== "",
-      );
+      return node.children.some((c) => c.type !== "text" || c.value.trim() !== "");
     });
   tree.children = prune(tree.children);
 }

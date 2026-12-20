@@ -16,11 +16,14 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
+import JSZip from "jszip";
+import { fixtureId, fixtureText, startFixture } from "./fixture";
 import { parseXml } from "../helpers/xml";
 import { join } from "node:path";
 
 import { startServer, withServer, type ServerHandle } from "../../scripts/serve-test.ts";
 import { probe } from "../../scripts/opds-probe.ts";
+import { runRasterizer } from "../../src/epub/svg";
 
 const RUN = process.env.RUN_INTEGRATION === "1";
 
@@ -57,22 +60,45 @@ function findBuiltStoryId(): number | null {
   }
 }
 
-const STORY_ID = findBuiltStoryId();
+const useFixture = process.env.TEST_FIXTURE === "1";
+const STORY_ID = useFixture ? fixtureId : findBuiltStoryId();
 
 const it = test.skipIf(!RUN);
 const itWithStory = test.skipIf(!RUN || STORY_ID === null);
 
 let server: ServerHandle;
 let baseUrl: string;
+let fixture: ReturnType<typeof startFixture> | undefined;
 
 beforeAll(async () => {
   if (!RUN) return;
-  server = await startServer();
+  if (useFixture) fixture = startFixture();
+  server = await startServer({ env: fixture?.env });
   baseUrl = server.baseUrl;
-});
+}, 60_000);
 
 afterAll(async () => {
   await server?.stop();
+  await fixture?.stop();
+});
+
+// Exercise the two commands the standalone container needs without a Bun CLI.
+describe.skipIf(!RUN || process.env.TEST_AOT !== "1")("standalone reader", () => {
+  const reader = join(PROJECT_ROOT, ".output", "reader");
+
+  test("health checks the running server", async () => {
+    const child = Bun.spawn([reader, "health"], {
+      env: { ...process.env, PORT: String(server.port) },
+    });
+    expect(await child.exited).toBe(0);
+  }, 10_000);
+
+  test("svg renders through the embedded native addon", async () => {
+    const svg = '<svg width="20" height="10" xmlns="http://www.w3.org/2000/svg"/>';
+    const input = new TextEncoder().encode(JSON.stringify({ svg, options: {} }));
+    const png = await runRasterizer([reader, "svg"], input);
+    expect([...png.slice(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+  }, 20_000);
 });
 
 /** Content type minus the charset the server appends. */
@@ -85,121 +111,106 @@ function profileOf(header: string | null): string {
 }
 
 describe("OPDS catalogue over HTTP", () => {
-  it(
-    "serves the root navigation feed as well-formed OPDS",
-    async () => {
-      const response = await fetch(`${baseUrl}/opds`);
+  it("serves the root navigation feed as well-formed OPDS", async () => {
+    const response = await fetch(`${baseUrl}/opds`);
 
-      expect(response.status).toBe(200);
-      expect(profileOf(response.headers.get("content-type"))).toBe(NAVIGATION_TYPE);
+    expect(response.status).toBe(200);
+    expect(profileOf(response.headers.get("content-type"))).toBe(NAVIGATION_TYPE);
 
-      const xml = await response.text();
-      parseXml(xml);
-      expect(xml).toContain("<feed");
-      expect(xml).toContain("<id>urn:hacker-opds:root</id>");
-    },
-    30_000,
-  );
+    const xml = await response.text();
+    parseXml(xml);
+    expect(xml).toContain("<feed");
+    expect(xml).toContain("<id>urn:hacker-opds:root</id>");
+  }, 30_000);
 
-  it(
-    "serves today's edition as an acquisition feed",
-    async () => {
-      const response = await fetch(`${baseUrl}/opds/today`);
+  it("serves today's edition as an acquisition feed", async () => {
+    const response = await fetch(`${baseUrl}/opds/today`);
 
-      expect(response.status).toBe(200);
-      expect(profileOf(response.headers.get("content-type"))).toBe(ACQUISITION_TYPE);
-      parseXml(await response.text());
-    },
-    30_000,
-  );
+    expect(response.status).toBe(200);
+    expect(profileOf(response.headers.get("content-type"))).toBe(ACQUISITION_TYPE);
+    parseXml(await response.text());
+  }, 30_000);
 
-  it(
-    "crawls clean, with zero cross-origin hrefs (KOReader regression)",
-    async () => {
-      const report = await probe({ baseUrl, deep: false });
+  it("crawls clean, with zero cross-origin hrefs (KOReader regression)", async () => {
+    const report = await probe({ baseUrl, deep: false });
 
-      // The headline assertion. Anything above zero means a reader on another
-      // host would hit "connection refused" after the root feed loads.
-      const crossOrigin = report.findings.filter((f) => f.category === "cross-origin");
-      expect(crossOrigin.map((f) => `${f.feed} -> ${f.href ?? ""}`)).toEqual([]);
-      expect(report.stats.crossOriginLinks).toBe(0);
+    // The headline assertion. Anything above zero means a reader on another
+    // host would hit "connection refused" after the root feed loads.
+    const crossOrigin = report.findings.filter((f) => f.category === "cross-origin");
+    expect(crossOrigin.map((f) => `${f.feed} -> ${f.href ?? ""}`)).toEqual([]);
+    expect(report.stats.crossOriginLinks).toBe(0);
 
-      // And nothing else went wrong either.
-      const errors = report.findings.filter((f) => f.severity === "error");
-      expect(errors.map((f) => `${f.category}: ${f.message} (${f.feed})`)).toEqual([]);
-      expect(report.ok).toBe(true);
+    // And nothing else went wrong either.
+    const errors = report.findings.filter((f) => f.severity === "error");
+    expect(errors.map((f) => `${f.category}: ${f.message} (${f.feed})`)).toEqual([]);
+    expect(report.ok).toBe(true);
 
-      // Guard against a vacuous pass: the crawl must actually have reached the
-      // acquisition feeds, not just the root.
-      expect(report.stats.feedsCrawled).toBeGreaterThanOrEqual(3);
-      expect(report.stats.entriesSeen).toBeGreaterThan(0);
-      expect(report.stats.linksChecked).toBeGreaterThan(0);
-      expect(report.feeds.some((f) => f.inferredKind === "acquisition")).toBe(true);
-    },
-    120_000,
-  );
+    // Guard against a vacuous pass: the crawl must actually have reached the
+    // acquisition feeds, not just the root.
+    expect(report.stats.feedsCrawled).toBeGreaterThanOrEqual(3);
+    expect(report.stats.entriesSeen).toBeGreaterThan(0);
+    expect(report.stats.linksChecked).toBeGreaterThan(0);
+    expect(report.feeds.some((f) => f.inferredKind === "acquisition")).toBe(true);
+  }, 120_000);
 
-  it(
-    "detects cross-origin hrefs when the public base URL is wrong",
-    async () => {
-      // Proves the check above is not vacuous: same catalogue, wrong base URL.
-      const report = await withServer(
-        (misconfigured) => probe({ baseUrl: misconfigured, deep: false }),
-        { publicBaseUrl: "http://example.invalid:8080" },
-      );
+  it("detects cross-origin hrefs when the public base URL is wrong", async () => {
+    // Proves the check above is not vacuous: same catalogue, wrong base URL.
+    const report = await withServer(
+      (misconfigured) => probe({ baseUrl: misconfigured, deep: false }),
+      { publicBaseUrl: "http://example.invalid:8080", env: fixture?.env },
+    );
 
-      expect(report.ok).toBe(false);
-      expect(report.stats.crossOriginLinks).toBeGreaterThan(0);
+    expect(report.ok).toBe(false);
+    expect(report.stats.crossOriginLinks).toBeGreaterThan(0);
 
-      const crossOrigin = report.findings.filter((f) => f.category === "cross-origin");
-      expect(crossOrigin.length).toBeGreaterThan(0);
-      expect(crossOrigin[0]?.severity).toBe("error");
-      expect(crossOrigin[0]?.actual).toBe("http://example.invalid:8080");
+    const crossOrigin = report.findings.filter((f) => f.category === "cross-origin");
+    expect(crossOrigin.length).toBeGreaterThan(0);
+    expect(crossOrigin[0]?.severity).toBe("error");
+    expect(crossOrigin[0]?.actual).toBe("http://example.invalid:8080");
 
-      // Rebasing onto the crawl origin means one bad base URL does not hide the
-      // rest of the catalogue behind an unreachable root.
-      expect(report.stats.feedsCrawled).toBeGreaterThanOrEqual(3);
-    },
-    120_000,
-  );
+    // Rebasing onto the crawl origin means one bad base URL does not hide the
+    // rest of the catalogue behind an unreachable root.
+    expect(report.stats.feedsCrawled).toBeGreaterThanOrEqual(3);
+  }, 120_000);
 
-  it(
-    "deep crawl verifies EPUB downloads end to end",
-    async () => {
-      const report = await probe({ baseUrl, deep: true, epubSamples: 2 });
+  it("deep crawl verifies EPUB downloads end to end", async () => {
+    const report = await probe({ baseUrl, deep: true, epubSamples: 2 });
 
-      expect(report.epubs.length).toBeGreaterThan(0);
-      for (const epub of report.epubs) {
-        expect(epub.status).toBe(200);
-        expect(epub.magicOk).toBe(true);
-        expect(epub.etag).not.toBeNull();
-        expect(epub.notModifiedOk).toBe(true);
-      }
-      expect(report.ok).toBe(true);
-    },
-    180_000,
-  );
+    expect(report.epubs.length).toBeGreaterThan(0);
+    for (const epub of report.epubs) {
+      expect(epub.status).toBe(200);
+      expect(epub.magicOk).toBe(true);
+      expect(epub.etag).not.toBeNull();
+      expect(epub.notModifiedOk).toBe(true);
+    }
+    expect(report.ok).toBe(true);
+  }, 180_000);
 });
 
 describe("archive date validation", () => {
-  it(
-    "rejects a malformed date with 400",
-    async () => {
-      const response = await fetch(`${baseUrl}/opds/archive/not-a-date`);
-      expect(response.status).toBe(400);
-    },
-    30_000,
-  );
+  it("rejects a malformed date with 400", async () => {
+    const response = await fetch(`${baseUrl}/opds/archive/not-a-date`);
+    expect(response.status).toBe(400);
+  }, 30_000);
 
-  it(
-    "returns 404 for a date with no edition",
-    async () => {
-      const response = await fetch(`${baseUrl}/opds/archive/1999-01-01`);
-      expect(response.status).toBe(404);
-    },
-    30_000,
-  );
+  it("returns 404 for a date with no edition", async () => {
+    const response = await fetch(`${baseUrl}/opds/archive/1999-01-01`);
+    expect(response.status).toBe(404);
+  }, 30_000);
 });
+
+// A cached EPUB can still download if the server fails to load the article
+// extractor. Exercise that import path in the running server too.
+itWithStory(
+  "renders the story page for a built book",
+  async () => {
+    const response = await fetch(`${baseUrl}/story/${STORY_ID}`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/html");
+    expect(await response.text()).toContain("<main");
+  },
+  30_000,
+);
 
 describe("EPUB acquisition", () => {
   itWithStory(
@@ -219,6 +230,10 @@ describe("EPUB acquisition", () => {
       const bytes = new Uint8Array(await response.arrayBuffer());
       expect(bytes.length).toBeGreaterThan(4);
       expect([bytes[0], bytes[1], bytes[2], bytes[3]]).toEqual([0x50, 0x4b, 0x03, 0x04]);
+      if (fixture) {
+        const zip = await JSZip.loadAsync(bytes);
+        expect(await zip.file("OEBPS/article.xhtml")?.async("text")).toContain(fixtureText);
+      }
 
       const revalidated = await fetch(url, {
         headers: { "if-none-match": etag as string },
@@ -229,21 +244,13 @@ describe("EPUB acquisition", () => {
     120_000,
   );
 
-  it(
-    "returns 404 for an unknown story id",
-    async () => {
-      const response = await fetch(`${baseUrl}/epub/story/1.epub`);
-      expect(response.status).toBe(404);
-    },
-    60_000,
-  );
+  it("returns 404 for an unknown story id", async () => {
+    const response = await fetch(`${baseUrl}/epub/story/1.epub`);
+    expect(response.status).toBe(404);
+  }, 60_000);
 
-  it(
-    "returns 400 for a non-numeric story id",
-    async () => {
-      const response = await fetch(`${baseUrl}/epub/story/abc.epub`);
-      expect(response.status).toBe(400);
-    },
-    30_000,
-  );
+  it("returns 400 for a non-numeric story id", async () => {
+    const response = await fetch(`${baseUrl}/epub/story/abc.epub`);
+    expect(response.status).toBe(400);
+  }, 30_000);
 });

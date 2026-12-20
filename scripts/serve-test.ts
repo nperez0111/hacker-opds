@@ -29,8 +29,8 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 
-/** `dev` runs the vite dev server; `build` runs a compiled `.output` bundle. */
-export type ServerMode = "dev" | "build";
+/** `dev` runs Vite; `build` runs Nitro's JS; `aot` runs the precompiled reader. */
+export type ServerMode = "dev" | "build" | "aot";
 
 export interface ServeOptions {
   /**
@@ -183,19 +183,19 @@ async function waitForReady(
   );
 }
 
-/** Runs `vite build` once so `build` mode has something to serve. */
+/** Runs the production build once so `build` mode has something to serve. */
 async function ensureBuilt(cwd: string, verbose: boolean): Promise<void> {
   if (existsSync(join(cwd, ".output", "server", "index.mjs"))) return;
 
   await new Promise<void>((res, rej) => {
-    const proc = spawn("bunx", ["vite", "build"], {
+    const proc = spawn("bun", ["run", "build"], {
       cwd,
       stdio: verbose ? "inherit" : "ignore",
       env: process.env,
     });
     proc.on("error", rej);
     proc.on("exit", (code) =>
-      code === 0 ? res() : rej(new Error(`vite build failed with code ${code}`)),
+      code === 0 ? res() : rej(new Error(`bun run build failed with code ${code}`)),
     );
   });
 }
@@ -206,7 +206,7 @@ async function ensureBuilt(cwd: string, verbose: boolean): Promise<void> {
  */
 export async function startServer(options: ServeOptions = {}): Promise<ServerHandle> {
   const {
-    mode = "dev",
+    mode = process.env.TEST_AOT === "1" ? "aot" : "dev",
     cwd = PROJECT_ROOT,
     env = {},
     host = "127.0.0.1",
@@ -220,14 +220,14 @@ export async function startServer(options: ServeOptions = {}): Promise<ServerHan
 
   const port = await findFreePort(host);
   const baseUrl = `http://${host}:${port}`;
-  const publicBaseUrl =
-    options.publicBaseUrl === undefined ? baseUrl : options.publicBaseUrl;
+  const publicBaseUrl = options.publicBaseUrl === undefined ? baseUrl : options.publicBaseUrl;
 
   const childEnv: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined) childEnv[key] = value;
   }
   Object.assign(childEnv, {
+    TEST: "1", // Disable Nitro's scheduled ingests while probing the server.
     PORT: String(port),
     HOST: host,
     NITRO_PORT: String(port),
@@ -239,15 +239,14 @@ export async function startServer(options: ServeOptions = {}): Promise<ServerHan
     else childEnv[key] = value;
   }
 
-  const [command, args] =
-    mode === "dev"
-      ? // `--bun` is mandatory: under Node's ESM loader the app cannot import
-        // `bun:sqlite` and the dev server dies on the first request.
-        // Some integration tests run two servers with different env settings.
-        (["bun", ["--bun", "vite", "--bypass-lock", "--port", String(port), "--strictPort", "--host", host]] as const)
-      : (["bun", ["run", join(".output", "server", "index.mjs")]] as const);
+  const args = {
+    // Vite must run on Bun for bun:sqlite. Tests can run two servers at once.
+    dev: ["--bun", "vite", "--bypass-lock", "--port", String(port), "--strictPort", "--host", host],
+    build: ["run", join(".output", "server", "index.mjs")],
+    aot: [],
+  };
 
-  const child = spawn(command, [...args], {
+  const child = spawn(mode === "aot" ? resolve(cwd, ".output/reader") : "bun", args[mode], {
     cwd,
     env: childEnv,
     // setsid, so the whole tree can be signalled as one group later.
@@ -279,10 +278,7 @@ export async function startServer(options: ServeOptions = {}): Promise<ServerHan
     live.delete(entry);
 
     killGroup(child, "SIGTERM");
-    const timedOut = await Promise.race([
-      exited.then(() => false),
-      sleep(5_000).then(() => true),
-    ]);
+    const timedOut = await Promise.race([exited.then(() => false), sleep(5_000).then(() => true)]);
     if (timedOut) {
       killGroup(child, "SIGKILL");
       await Promise.race([exited, sleep(2_000)]);

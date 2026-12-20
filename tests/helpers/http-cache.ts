@@ -35,7 +35,8 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { setBrowserReplayForTests } from "~/core/fetcher";
+import { handleRequest } from "../../browser/server";
+import type { Replay } from "../../browser/render";
 
 /** Root of the committed fixture tree; `bodyFile` paths are relative to this. */
 export const FIXTURE_ROOT = join(import.meta.dir, "..", "fixtures");
@@ -180,26 +181,36 @@ export interface HttpCacheHandle {
  */
 export function installHttpCache(): HttpCacheHandle {
   const previous = globalThis.fetch;
-  setBrowserReplayForTests(async route => {
+  const replay: Replay = async (route) => {
     const req = route.request();
     if (!req.isNavigationRequest() || req.frame().parentFrame()) return route.abort();
     try {
       const res = await fetch(req.url(), { redirect: "manual" });
-      await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: Buffer.from(await res.arrayBuffer()) });
+      await route.fulfill({
+        status: res.status,
+        headers: Object.fromEntries(res.headers),
+        body: Buffer.from(await res.arrayBuffer()),
+      });
     } catch {
       await route.abort();
     }
-  });
+  };
   const calls: string[] = [];
   const hits: string[] = [];
   const recorded: string[] = [];
 
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-    const url =
-      typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const method = (
       init?.method ?? (input instanceof Request ? input.method : "GET")
     ).toUpperCase();
+
+    // Send render requests through the real handler with offline Chromium
+    // routing. Replay is injected in-process, never selectable over HTTP.
+    const browser = new URL("/render", process.env.BROWSER_URL || "http://127.0.0.1:3001");
+    if (method === "POST" && url === browser.href) {
+      return handleRequest(new Request(url, init), replay);
+    }
 
     calls.push(`${method} ${url}`);
 
@@ -228,7 +239,6 @@ export function installHttpCache(): HttpCacheHandle {
   return {
     restore() {
       globalThis.fetch = previous;
-      setBrowserReplayForTests(undefined);
     },
     calls,
     hits,

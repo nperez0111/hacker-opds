@@ -281,14 +281,7 @@ export function searchStories(
   const db = getDb();
   const hits = db
     .query<SearchHit, [number, number, number, string, number, number]>(SELECT_HITS)
-    .all(
-      SNIPPET_TOKENS,
-      BM25_TITLE_WEIGHT,
-      BM25_BODY_WEIGHT,
-      expression,
-      limit,
-      offset,
-    );
+    .all(SNIPPET_TOKENS, BM25_TITLE_WEIGHT, BM25_BODY_WEIGHT, expression, limit, offset);
 
   const total = db.query<{ n: number }, [string]>(COUNT_HITS).get(expression)?.n ?? 0;
 

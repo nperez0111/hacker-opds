@@ -25,11 +25,7 @@ import type { StoryRow } from "~/core/edition";
 import { saveArticle, type ArticleRecord } from "~/core/extract";
 import { ACQUISITION_TYPE, OPENSEARCH_TYPE, REL, renderFeed } from "~/opds/atom";
 import { rootFeed, searchFeed } from "~/opds/catalog";
-import {
-  OPENSEARCH_PATH,
-  OPENSEARCH_RESULTS_PATH,
-  openSearchDescription,
-} from "~/opds/opensearch";
+import { OPENSEARCH_PATH, OPENSEARCH_RESULTS_PATH, openSearchDescription } from "~/opds/opensearch";
 import { indexStory, indexedCount, reindexAll, unindexStory } from "~/search/indexer";
 import { MAX_LIMIT, searchStories, toMatchExpression } from "~/search/query";
 import { BODY_MAX_CHARS, searchBody } from "~/search/text";
@@ -312,9 +308,7 @@ describe("toMatchExpression", () => {
   });
 
   test("never emits an odd number of quotes", () => {
-    const hostile = [
-      '"', '""', '"""', 'a"b"c"', '"a" "b', 'x " y " z "',
-    ];
+    const hostile = ['"', '""', '"""', 'a"b"c"', '"a" "b', 'x " y " z "'];
     for (const raw of hostile) {
       const expr = toMatchExpression(raw);
       if (expr === null) continue;
@@ -725,7 +719,7 @@ describe("searchStories", () => {
     }
 
     // Random punctuation soup, for the cases nobody thought to list.
-    const alphabet = ' "*():^-+.,;\'\\/{}[]<>|&!?~`#@$%=_\n\tabcXY';
+    const alphabet = " \"*():^-+.,;'\\/{}[]<>|&!?~`#@$%=_\n\tabcXY";
     for (let i = 0; i < 200; i++) {
       let raw = "";
       const length = 1 + Math.floor(Math.random() * 24);
@@ -819,7 +813,10 @@ describe("GET /search", () => {
 
   test("escapes the query everywhere it is echoed", async () => {
     const html = await (
-      await call(searchPageRoute, event(`/search?q=${encodeURIComponent('<script>alert(1)</script>')}`))
+      await call(
+        searchPageRoute,
+        event(`/search?q=${encodeURIComponent("<script>alert(1)</script>")}`),
+      )
     ).text();
     expect(html).not.toContain("<script>alert(1)</script>");
     expect(html).toContain("&lt;script&gt;");
@@ -837,9 +834,7 @@ describe("GET /search", () => {
     expect(first).not.toContain(">Previous<");
     expect(first).toContain("1\u20132 of 5 results");
 
-    const last = await (
-      await call(searchPageRoute, event("/search?q=zzpager&offset=4"))
-    ).text();
+    const last = await (await call(searchPageRoute, event("/search?q=zzpager&offset=4"))).text();
     expect(last).toContain("Previous");
     expect(last).not.toContain(">Next<");
   });
@@ -961,7 +956,10 @@ describe("rootFeed search link", () => {
 });
 
 describe("searchFeed", () => {
-  function results(count: number, over: Partial<{ total: number; limit: number; offset: number }> = {}) {
+  function results(
+    count: number,
+    over: Partial<{ total: number; limit: number; offset: number }> = {},
+  ) {
     const hits = Array.from({ length: count }, (_, i) => ({
       id: 900 + i,
       edition_date: "2026-08-16",
@@ -971,6 +969,7 @@ describe("searchFeed", () => {
       author: "alice",
       points: 10 + i,
       num_comments: i,
+      word_count: 350,
       created_at_i: BASE + i,
       snippet: `a passage mentioning rust number ${i}`,
       score: -1 - i,
@@ -1112,10 +1111,7 @@ describe("GET /opds/search", () => {
 
   test("survives a hostile query without a 500", async () => {
     for (const q of ['"', "*", "NEAR/", "title:", "'; DROP TABLE stories; --"]) {
-      const res = await call(
-        opdsSearchRoute,
-        event(`/opds/search?q=${encodeURIComponent(q)}`),
-      );
+      const res = await call(opdsSearchRoute, event(`/opds/search?q=${encodeURIComponent(q)}`));
       expect(res.status).toBe(200);
     }
   });
@@ -1130,19 +1126,19 @@ describe("GET /opds/search", () => {
     ).text();
     expect(xml).toContain("<opensearch:itemsPerPage>2</opensearch:itemsPerPage>");
     expect(xml).toContain("<opensearch:totalResults>4</opensearch:totalResults>");
-    expect((xml.match(/<entry>/g) ?? [])).toHaveLength(2);
+    expect(xml.match(/<entry>/g) ?? []).toHaveLength(2);
     expect(xml).toContain("offset=2");
   });
 
   test("keeps every catalogue link on the origin the reader connected to", async () => {
     seedIndexed({ id: 120, title: "Zzorigin" }, "zzorigin body");
-    const xml = await (
-      await call(opdsSearchRoute, event("/opds/search?q=zzorigin"))
-    ).text();
+    const xml = await (await call(opdsSearchRoute, event("/opds/search?q=zzorigin"))).text();
 
     // The failure this guards is a feed that loads and whose every link then
     // dies on the device. Third-party alternates are exempt by design.
-    for (const [, href] of xml.matchAll(/rel="(?:self|start|up|next|previous|search)" href="([^"]+)"/g)) {
+    for (const [, href] of xml.matchAll(
+      /rel="(?:self|start|up|next|previous|search)" href="([^"]+)"/g,
+    )) {
       expect(href).toStartWith("http://localhost/");
     }
   });

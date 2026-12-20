@@ -131,10 +131,7 @@ async function chapter(
   maxWaitMs: number | undefined,
 ): Promise<Chapter> {
   const cfg = config();
-  const [article] = await Promise.all([
-    ensureArticle(story),
-    ensureComments(story, maxWaitMs),
-  ]);
+  const [article] = await Promise.all([ensureArticle(story), ensureComments(story, maxWaitMs)]);
 
   // No story id is passed to `embedImages`: that would rewrite the story's
   // asset links, and this book is not the owner of them. The per-story build

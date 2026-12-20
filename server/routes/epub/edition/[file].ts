@@ -24,6 +24,8 @@ export default defineHandler(async (event) => {
   }
 
   const date = match[1] as string;
+  // A cold digest may need several browser renders before the first byte.
+  event.req.runtime?.bun?.server.timeout(event.req, 120);
   let build;
   try {
     // A reader is waiting, so the same short patience budget the per-story

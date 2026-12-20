@@ -112,10 +112,7 @@ async function revalidate(
   const first = await call(handler, event(path, opts));
   const etag = first.headers.get("etag");
   if (!etag) throw new Error(`${path} answered without an etag`);
-  const second = await call(
-    handler,
-    event(path, { ...opts, headers: { "if-none-match": etag } }),
-  );
+  const second = await call(handler, event(path, { ...opts, headers: { "if-none-match": etag } }));
   return { first, second, etag };
 }
 

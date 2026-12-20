@@ -2,7 +2,12 @@ import { config } from "~/config";
 
 // Keep numeric levels and the JSON fields existing log consumers expect.
 const LEVELS = {
-  trace: 10, debug: 20, info: 30, warn: 40, error: 50, fatal: 60,
+  trace: 10,
+  debug: 20,
+  info: 30,
+  warn: 40,
+  error: 50,
+  fatal: 60,
 } as const;
 type Level = keyof typeof LEVELS;
 type LogMethod = (fields: Record<string, unknown>, msg: string) => void;
@@ -14,9 +19,7 @@ const loggers = new Map<string | undefined, Logger>();
 function loggerSettings() {
   const cfg = config();
   // Tests exercise error paths on purpose. Keep their output quiet by default.
-  const level = process.env.NODE_ENV === "test" && !process.env.LOG_LEVEL
-    ? "silent"
-    : cfg.logLevel;
+  const level = process.env.NODE_ENV === "test" && !process.env.LOG_LEVEL ? "silent" : cfg.logLevel;
   if (level === "silent") return { threshold: Infinity, pretty: cfg.logPretty };
   if (!Object.hasOwn(LEVELS, level)) throw new Error(`unknown log level: ${level}`);
   return { threshold: LEVELS[level as Level], pretty: cfg.logPretty };
@@ -28,22 +31,26 @@ export function log(mod?: string): Logger {
   if (existing) return existing;
 
   // Read config lazily, once the runtime is up.
-  const { threshold, pretty } = settings ??= loggerSettings();
-  const method = (name: Level): LogMethod => (fields, msg) => {
-    const level = LEVELS[name];
-    if (level < threshold) return;
+  const { threshold, pretty } = (settings ??= loggerSettings());
+  const method =
+    (name: Level): LogMethod =>
+    (fields, msg) => {
+      const level = LEVELS[name];
+      if (level < threshold) return;
 
-    const time = Date.now();
-    if (pretty) {
-      const clock = new Date(time).toTimeString().slice(0, 8);
-      const ms = String(time % 1000).padStart(3, "0");
-      const scope = mod ? ` (${mod})` : "";
-      console.log(`[${clock}.${ms}] ${name.toUpperCase()}${scope}: ${msg}`,
-        Bun.inspect(fields, { colors: process.stdout.isTTY }));
-    } else {
-      console.log(JSON.stringify({ ...fields, level, time, mod, msg }));
-    }
-  };
+      const time = Date.now();
+      if (pretty) {
+        const clock = new Date(time).toTimeString().slice(0, 8);
+        const ms = String(time % 1000).padStart(3, "0");
+        const scope = mod ? ` (${mod})` : "";
+        console.log(
+          `[${clock}.${ms}] ${name.toUpperCase()}${scope}: ${msg}`,
+          Bun.inspect(fields, { colors: process.stdout.isTTY }),
+        );
+      } else {
+        console.log(JSON.stringify({ ...fields, level, time, mod, msg }));
+      }
+    };
 
   const logger: Logger = {
     trace: method("trace"),

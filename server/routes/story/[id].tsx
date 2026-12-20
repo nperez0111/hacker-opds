@@ -53,11 +53,18 @@ export default defineHandler(async (event) => {
   // Drawn from the extracted article rather than written by hand, so it
   // describes what the page actually contains. Omitted when extraction failed,
   // rather than padded out with the story title a second time.
-  const description =
-    article && article.xhtml ? snippet(article.xhtml, 180) : undefined;
+  const description = article && article.xhtml ? snippet(article.xhtml, 180) : undefined;
 
   return (
-    <html {...pageAttrs({ prefs, cacheControl: comments.length > 0 && comments.every((comment) => comment.author == null) ? "no-store" : "public, max-age=86400" })}>
+    <html
+      {...pageAttrs({
+        prefs,
+        cacheControl:
+          comments.length > 0 && comments.every((comment) => comment.author == null)
+            ? "no-store"
+            : "public, max-age=86400",
+      })}
+    >
       <Shell
         title={story.title}
         prefs={prefs}

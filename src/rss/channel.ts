@@ -15,12 +15,7 @@
  */
 import { readyStoryEpubBytes } from "~/build/artifacts";
 import { config } from "~/config";
-import {
-  bookAuthor,
-  getEditionStories,
-  recentStories,
-  type StoryRow,
-} from "~/core/edition";
+import { bookAuthor, getEditionStories, recentStories, type StoryRow } from "~/core/edition";
 import { getArticle, type ArticleRecord } from "~/core/extract";
 import { snippet } from "~/epub/render";
 import { xmlEscape } from "~/epub/xhtml";
@@ -55,9 +50,7 @@ function sourceTrailer(story: StoryRow, epubUrl: string | null): string {
         `${story.domain ? ` on ${xmlEscape(story.domain)}` : ""}</a>`,
     );
   }
-  parts.push(
-    `<a href="${xmlEscape(HN_ITEM + story.id)}">Hacker News discussion</a>`,
-  );
+  parts.push(`<a href="${xmlEscape(HN_ITEM + story.id)}">Hacker News discussion</a>`);
   if (epubUrl) {
     parts.push(`<a href="${xmlEscape(epubUrl)}">Download EPUB</a>`);
   }
@@ -125,9 +118,7 @@ export function storyItem(
  */
 function itemsFor(stories: StoryRow[], base?: string): RssItem[] {
   const sizes = readyStoryEpubBytes(stories.map((s) => s.id));
-  return stories.map((story) =>
-    storyItem(story, getArticle(story.id), sizes.get(story.id), base),
-  );
+  return stories.map((story) => storyItem(story, getArticle(story.id), sizes.get(story.id), base));
 }
 
 /**
@@ -157,8 +148,7 @@ export function latestChannel(base?: string): RssChannel {
   return {
     title: SITE_NAME,
     link: absUrl("/", base),
-    description:
-      "Top Hacker News stories, as readable articles with their discussions.",
+    description: "Top Hacker News stories, as readable articles with their discussions.",
     selfUrl: absUrl(RSS_LATEST_PATH, base),
     lastBuild: newestStamp(stories),
     items: itemsFor(stories, base),

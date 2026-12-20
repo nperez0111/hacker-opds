@@ -60,14 +60,7 @@ const CATALOG_RELS = new Set([
 export type Severity = "error" | "warning";
 
 export type FindingCategory =
-  | "cross-origin"
-  | "http"
-  | "xml"
-  | "content-type"
-  | "feed-metadata"
-  | "entry"
-  | "link"
-  | "epub";
+  "cross-origin" | "http" | "xml" | "content-type" | "feed-metadata" | "entry" | "link" | "epub";
 
 export interface Finding {
   severity: Severity;
@@ -248,7 +241,10 @@ export function parseContentType(raw: string | null): ParsedContentType | null {
     const eq = part.indexOf("=");
     if (eq === -1) continue;
     const key = part.slice(0, eq).trim().toLowerCase();
-    const value = part.slice(eq + 1).trim().replace(/^"|"$/g, "");
+    const value = part
+      .slice(eq + 1)
+      .trim()
+      .replace(/^"|"$/g, "");
     if (key) params[key] = value.toLowerCase();
   }
   return { type: first.trim().toLowerCase(), params };
@@ -284,8 +280,7 @@ function isFeedLink(link: ParsedLink): boolean {
 
 function isAcquisitionLink(link: ParsedLink): boolean {
   return (
-    link.rel.startsWith(ACQUISITION_REL_PREFIX) &&
-    (link.type ?? "").toLowerCase() === EPUB_TYPE
+    link.rel.startsWith(ACQUISITION_REL_PREFIX) && (link.type ?? "").toLowerCase() === EPUB_TYPE
   );
 }
 
@@ -610,10 +605,7 @@ export async function probe(options: ProbeOptions): Promise<ProbeReport> {
     }
 
     /* --- link walk -------------------------------------------------------- */
-    const allLinks: ParsedLink[] = [
-      ...feed.links,
-      ...feed.entries.flatMap((entry) => entry.links),
-    ];
+    const allLinks: ParsedLink[] = [...feed.links, ...feed.entries.flatMap((entry) => entry.links)];
 
     for (const link of allLinks) {
       linksChecked += 1;
@@ -715,8 +707,7 @@ export async function probe(options: ProbeOptions): Promise<ProbeReport> {
     for (const url of sampleAcross(acquisitionTargets, epubSamples)) {
       const check = await checkEpub(url, doFetch, timeoutMs);
       epubs.push(check);
-      const parent =
-        acquisitionTargets.find((t) => t.url === url)?.feed ?? baseUrl;
+      const parent = acquisitionTargets.find((t) => t.url === url)?.feed ?? baseUrl;
 
       if (check.status !== 200) {
         add({
@@ -955,9 +946,7 @@ export function formatReport(report: ProbeReport, options: FormatOptions = {}): 
   out.push("");
   out.push(bold(`OPDS probe  ${report.baseUrl}`));
   out.push(
-    dim(
-      `  depth<=${report.options.maxDepth}  deep=${report.options.deep}  ${report.durationMs}ms`,
-    ),
+    dim(`  depth<=${report.options.maxDepth}  deep=${report.options.deep}  ${report.durationMs}ms`),
   );
   out.push("");
 

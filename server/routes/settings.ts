@@ -1,12 +1,7 @@
 import { defineHandler } from "nitro/h3";
 import { fontCookie, isFontId } from "~/web/fonts";
 import { isTheme, safeReturnPath, themeCookie } from "~/web/theme";
-import {
-  isLineSpacing,
-  isTextSize,
-  lineSpacingCookie,
-  textSizeCookie,
-} from "~/web/type";
+import { isLineSpacing, isTextSize, lineSpacingCookie, textSizeCookie } from "~/web/type";
 
 /**
  * `GET /settings?font=<id>&theme=<theme>&size=<id>&spacing=<id>&to=<path>`

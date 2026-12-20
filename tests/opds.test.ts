@@ -250,10 +250,7 @@ describe("editionFeed", () => {
   });
 
   test("leads with the digest, then the stories in rank order", () => {
-    const feed = editionFeed("2026-08-16", [
-      story(),
-      story({ id: 999_999_002, rank: 2 }),
-    ]);
+    const feed = editionFeed("2026-08-16", [story(), story({ id: 999_999_002, rank: 2 })]);
     expect(feed.entries.map((e) => e.id)).toEqual([
       "urn:hn:edition:2026-08-16",
       "urn:hn:story:999999001",
@@ -304,11 +301,7 @@ describe("archiveFeed", () => {
 
 describe("content types", () => {
   test("carry the OPDS catalog profile", () => {
-    expect(NAVIGATION_TYPE).toBe(
-      "application/atom+xml;profile=opds-catalog;kind=navigation",
-    );
-    expect(ACQUISITION_TYPE).toBe(
-      "application/atom+xml;profile=opds-catalog;kind=acquisition",
-    );
+    expect(NAVIGATION_TYPE).toBe("application/atom+xml;profile=opds-catalog;kind=navigation");
+    expect(ACQUISITION_TYPE).toBe("application/atom+xml;profile=opds-catalog;kind=acquisition");
   });
 });

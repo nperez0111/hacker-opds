@@ -38,9 +38,7 @@ export default defineHandler((event) => {
   return editionPage(`/archive/${date}`, day, prefs, (saveSize) => {
     const stories = getEditionStories(date);
     return (
-      <html
-        {...pageAttrs({ prefs, cacheControl: "public, max-age=86400" })}
-      >
+      <html {...pageAttrs({ prefs, cacheControl: "public, max-age=86400" })}>
         <Shell
           title={longDate(date)}
           prefs={prefs}
@@ -48,12 +46,7 @@ export default defineHandler((event) => {
           description={`The top ${stories.length} Hacker News stories of ${longDate(date)}.`}
           feed={{ href: rssEditionPath(date), title: `Hacker News \u2014 ${longDate(date)}` }}
         >
-          <EditionView
-            date={date}
-            today={day}
-            stories={stories}
-            save={saveSize(date)}
-          />
+          <EditionView date={date} today={day} stories={stories} save={saveSize(date)} />
         </Shell>
       </html>
     );

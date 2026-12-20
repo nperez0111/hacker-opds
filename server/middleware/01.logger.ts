@@ -62,10 +62,7 @@ export default defineMiddleware(async (event, next) => {
     // A 4xx is the app working correctly - a bad date, an unknown story. Its
     // stack trace is our own routing code and tells nobody anything, so keep
     // the reason and drop the noise. A 5xx is unexplained and gets everything.
-    finish(
-      status,
-      status < 500 ? { reason: (error as Error)?.message ?? String(error) } : fields,
-    );
+    finish(status, status < 500 ? { reason: (error as Error)?.message ?? String(error) } : fields);
     throw error;
   }
 });

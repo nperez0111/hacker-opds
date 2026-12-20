@@ -12,6 +12,7 @@ export function zonedDate(date: string, zone: string): Temporal.ZonedDateTime {
 }
 
 export function zonedInstant(milliseconds: number, zone: string): Temporal.ZonedDateTime {
-  return Temporal.Instant.fromEpochMilliseconds(Math.trunc(milliseconds))
-    .toZonedDateTimeISO(timeZone(zone));
+  return Temporal.Instant.fromEpochMilliseconds(Math.trunc(milliseconds)).toZonedDateTimeISO(
+    timeZone(zone),
+  );
 }

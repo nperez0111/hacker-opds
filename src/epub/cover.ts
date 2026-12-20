@@ -163,13 +163,20 @@ const WHITE = "#ffffff";
 const FIT = 0.98;
 
 const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ];
-const WEEKDAYS = [
-  "Monday", "Tuesday", "Wednesday", "Thursday",
-  "Friday", "Saturday", "Sunday",
-];
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /**
  * Replaces characters the subset cannot draw.
@@ -510,10 +517,7 @@ export function editionCoverSvg(date: string, storyCount: number): string {
  *
  * Quantise the flat artwork to a palette to keep the embedded PNG small.
  */
-export async function rasteriseCover(
-  svg: string,
-  width: number,
-): Promise<Uint8Array<ArrayBuffer>> {
+export async function rasteriseCover(svg: string, width: number): Promise<Uint8Array<ArrayBuffer>> {
   const rgba = new Resvg(svg, {
     fitTo: { mode: "width", value: width },
     font: {
@@ -525,9 +529,7 @@ export async function rasteriseCover(
     .render()
     .asPng();
 
-  const out = await new Bun.Image(rgba)
-    .png({ palette: true, compressionLevel: 9 })
-    .toBuffer();
+  const out = await new Bun.Image(rgba).png({ palette: true, compressionLevel: 9 }).toBuffer();
   return new Uint8Array(out);
 }
 
@@ -624,15 +626,8 @@ function widthFor(size: CoverSize): number {
  * something redraws tomorrow - so the reference belongs wherever the bytes are
  * created, not in one of the several callers.
  */
-export async function storyCover(
-  story: StoryRow,
-  size: CoverSize = "full",
-): Promise<AssetBytes> {
-  const asset = await renderCover(
-    `cover:story:${story.id}`,
-    storyCoverSvg(story),
-    widthFor(size),
-  );
+export async function storyCover(story: StoryRow, size: CoverSize = "full"): Promise<AssetBytes> {
+  const asset = await renderCover(`cover:story:${story.id}`, storyCoverSvg(story), widthFor(size));
   linkStoryAsset(story.id, asset.sha256);
   return asset;
 }

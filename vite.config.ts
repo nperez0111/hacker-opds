@@ -34,7 +34,7 @@ import { nitro } from "nitro/vite";
  * lost is portability across platforms, which for a native addon was never
  * available in the first place.
  */
-const RUNTIME_EXTERNALS = ["@resvg/resvg-js", "turndown", "playwright-core"];
+const RUNTIME_EXTERNALS = ["@resvg/resvg-js", "turndown"];
 
 function externalRuntimeDeps(): Plugin {
   return {
@@ -42,9 +42,7 @@ function externalRuntimeDeps(): Plugin {
     enforce: "pre",
     apply: "build",
     resolveId(id) {
-      const bare = RUNTIME_EXTERNALS.some(
-        (pkg) => id === pkg || id.startsWith(pkg + "/"),
-      );
+      const bare = RUNTIME_EXTERNALS.some((pkg) => id === pkg || id.startsWith(pkg + "/"));
       // `.node` is caught separately as a backstop: any addon that reaches the
       // graph by some other route is still unparseable, and failing to
       // externalise it is always a build error rather than a subtle one.

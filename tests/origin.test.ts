@@ -20,8 +20,9 @@ afterEach(() => resetConfig());
 
 describe("requestOrigin", () => {
   test("uses the Host header the client actually sent", () => {
-    expect(requestOrigin(evt("http://127.0.0.1:3000/opds", { host: "192.168.1.50:3000" })))
-      .toBe("http://192.168.1.50:3000");
+    expect(requestOrigin(evt("http://127.0.0.1:3000/opds", { host: "192.168.1.50:3000" }))).toBe(
+      "http://192.168.1.50:3000",
+    );
   });
 
   test("falls back to the URL origin when there is no Host header", () => {
@@ -74,14 +75,16 @@ describe("hasExplicitBaseUrl", () => {
 
 describe("resolveBase", () => {
   test("follows the request when the base URL is left at its default", () => {
-    expect(resolveBase(evt("http://x/opds", { host: "192.168.1.50:3000" })))
-      .toBe("http://192.168.1.50:3000");
+    expect(resolveBase(evt("http://x/opds", { host: "192.168.1.50:3000" }))).toBe(
+      "http://192.168.1.50:3000",
+    );
   });
 
   test("explicit configuration wins over the request", () => {
     setConfigForTests({ publicBaseUrl: "https://hn.example.com" });
-    expect(resolveBase(evt("http://x/opds", { host: "192.168.1.50:3000" })))
-      .toBe("https://hn.example.com");
+    expect(resolveBase(evt("http://x/opds", { host: "192.168.1.50:3000" }))).toBe(
+      "https://hn.example.com",
+    );
   });
 
   test("strips a trailing slash off a derived origin", () => {

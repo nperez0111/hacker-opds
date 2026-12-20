@@ -364,11 +364,11 @@ describe("determinism", () => {
       get: (target, prop, receiver) =>
         prop === "now"
           ? () => RealDate.now() + OFFSET_MS
-          : Reflect.get(target, prop, receiver) as unknown,
+          : (Reflect.get(target, prop, receiver) as unknown),
     });
 
     let b: Uint8Array;
-    let observedShiftMs = 0;
+    let observedShiftMs: number;
     globalThis.Date = ShiftedDate;
     try {
       observedShiftMs = new Date().getTime() - RealDate.now();

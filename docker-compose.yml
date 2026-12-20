@@ -12,14 +12,20 @@
 # Algolia's ranking of a day cannot be reconstructed after the fact.
 
 services:
-  # Built from Dockerfile.browser. Only the driver stays up between
+  # Built from Dockerfile.browser. Only the HTTP service stays up between
   # scrapes. No published port, application credentials or archive mount.
   browser:
-    image: ghcr.io/nperez0111/hacker-opds:browser-main
+    image: ${BROWSER_IMAGE:-ghcr.io/nperez0111/hacker-opds:browser-main}
     init: true
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "-H", "Host: browser:3000", "http://127.0.0.1:3000/"]
+      test:
+        - CMD
+        - bun
+        - -e
+        - >-
+          const r = await fetch("http://127.0.0.1:3000/healthz");
+          process.exit(r.ok ? 0 : 1)
       interval: 10s
       timeout: 3s
       retries: 6
@@ -32,7 +38,7 @@ services:
     depends_on:
       browser:
         condition: service_healthy
-    image: ghcr.io/nperez0111/hacker-opds:main
+    image: ${READER_IMAGE:-ghcr.io/nperez0111/hacker-opds:main}
     container_name: hacker-opds
     restart: unless-stopped
 
@@ -58,7 +64,7 @@ services:
 
       PORT: "3000"
       DATA_DIR: /data
-      PLAYWRIGHT_WS_ENDPOINT: ws://browser:3000/
+      BROWSER_URL: http://browser:3000
 
       # Leave PUBLIC_BASE_URL unset behind a reverse proxy that forwards the
       # Host header: the OPDS and RSS feeds then derive their absolute URLs
@@ -76,21 +82,7 @@ services:
       # RETENTION_DAYS: "90"
       # HN_REQUEST_DELAY_MS: "2000"
 
-    # The image already declares a HEALTHCHECK; it is restated here only so
-    # that a Portainer stack edit cannot silently drop it.
-    healthcheck:
-      test:
-        - CMD
-        - bun
-        - -e
-        - >-
-          const r = await fetch("http://127.0.0.1:" + (process.env.PORT || 3000) + "/healthz");
-          const b = await r.json();
-          process.exit(b.status === "ok" ? 0 : 1)
-      interval: 60s
-      timeout: 10s
-      start_period: 15s
-      retries: 3
+    # Inherit the reader image's health check: the standalone build has no Bun CLI.
 
     # Comment trees are held in memory while a book is assembled, and a digest
     # covers thirty stories at once, so the ceiling is generous. Without one, a

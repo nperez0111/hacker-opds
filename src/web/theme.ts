@@ -84,6 +84,7 @@ export function safeReturnPath(value: string | null, fallback = "/"): string {
    * crafted link into a 500 rather than a redirect. Control characters have no
    * business in a path either way.
    */
+  // eslint-disable-next-line no-control-regex -- Reject control characters in redirect paths.
   if (/[\u0000-\u001f\u007f]/.test(value)) return fallback;
   return value;
 }

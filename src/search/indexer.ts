@@ -108,7 +108,5 @@ export function reindexAll(opts: { date?: string } = {}): number {
 
 /** Rows currently in the index, including any that no longer join a story. */
 export function indexedCount(): number {
-  return (
-    getDb().query<{ n: number }, []>("SELECT count(*) AS n FROM search_fts").get()?.n ?? 0
-  );
+  return getDb().query<{ n: number }, []>("SELECT count(*) AS n FROM search_fts").get()?.n ?? 0;
 }

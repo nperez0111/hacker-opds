@@ -126,6 +126,7 @@ describe("etags", () => {
 
   test("are derived from the asset's own bytes", () => {
     const asset = getWebAsset("site.css")!;
+    if (typeof asset.body !== "string") throw new Error("Expected CSS text");
     expect(asset.etag).toBe(`"${token(asset.body)}"`);
   });
 });
@@ -159,9 +160,7 @@ describe("cache immutability", () => {
      * enumerated here, so a new asset joins this test by existing.
      */
     const hashed = new Set(
-      [CSS_URL, APP_JS_URL, ...fontAssetUrls(), ...iconUrls()].map((url) =>
-        assetNameOf(url),
-      ),
+      [CSS_URL, APP_JS_URL, ...fontAssetUrls(), ...iconUrls()].map((url) => assetNameOf(url)),
     );
     for (const name of webAssetNames()) {
       expect(getWebAsset(name)!.immutable).toBe(hashed.has(name));
@@ -255,7 +254,9 @@ describe("service worker version", () => {
 
 describe("manifest asset", () => {
   test("is the JSON the manifest module produces", () => {
-    const parsed = JSON.parse(getWebAsset("manifest.webmanifest")!.body) as {
+    const { body } = getWebAsset("manifest.webmanifest")!;
+    if (typeof body !== "string") throw new Error("Expected manifest text");
+    const parsed = JSON.parse(body) as {
       start_url: string;
     };
     expect(parsed.start_url).toBe("/");

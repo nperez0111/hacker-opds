@@ -6,19 +6,24 @@
   "description": "Top Hacker News stories as EPUBs over OPDS and articles over RSS, for e-ink readers",
   "license": "MIT",
   "scripts": {
-    "dev": "LOG_PRETTY=true LOG_LEVEL=debug bun --bun vite --host",
-    "build": "vite build && bun run scripts/build-ops.ts",
+    "dev": "bun run --parallel dev:reader browser",
+    "dev:reader": "LOG_PRETTY=true LOG_LEVEL=debug bun --bun vite --host",
+    "browser": "bun run browser/server.ts",
+    "build": "bun --bun vite build && bun run scripts/build-ops.ts",
+    "build:aot": "bun run build && bun run compile:server",
+    "compile:server": "bun scripts/compile-server.ts",
     "start": "bun run ./.output/server/index.mjs",
+    "start:aot": "./.output/reader",
     "test": "bun test",
     "test:integration": "RUN_INTEGRATION=1 bun test tests/integration",
+    "test:aot": "TEST_AOT=1 TEST_FIXTURE=1 bun run test:integration",
     "probe": "bun run scripts/opds-probe.ts",
     "fonts:build": "bun run scripts/build-fonts.ts",
     "icon:build": "bun run scripts/build-icon.ts",
     "ingest": "bun run scripts/ingest.ts",
     "reindex": "bun run scripts/reindex.ts",
     "reset": "bun run scripts/reset.ts",
-    "health": "curl -s localhost:3000/healthz",
-    "typecheck": "tsc --noEmit"
+    "health": "bun -e 'console.log(await fetch(\"http://localhost:3000/healthz\").then(r => r.text()))'"
   },
   "dependencies": {
     "@resvg/resvg-js": "2.6.2",
@@ -30,14 +35,13 @@
     "linkedom": "0.18.15",
     "mono-jsx": "0.9.14",
     "nitro": "3.0.261103-rc",
-    "playwright-core": "1.66.0",
     "robots-parser": "3.1.2",
     "turndown": "7.2.5",
     "vite": "8.4.0"
   },
   "devDependencies": {
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/turndown": "5.0.6",
-    "typescript": "7.0.2"
+    "playwright-core": "1.66.0"
   }
 }

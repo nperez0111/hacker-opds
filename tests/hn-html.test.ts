@@ -33,7 +33,9 @@ describe("parseAge", () => {
   });
 
   test("falls back to the ISO half when seconds are absent", () => {
-    expect(parseAge("2026-08-11T09:48:02")).toBe(Math.floor(Date.parse("2026-08-11T09:48:02") / 1000));
+    expect(parseAge("2026-08-11T09:48:02")).toBe(
+      Math.floor(Date.parse("2026-08-11T09:48:02") / 1000),
+    );
   });
 
   test("returns null for null, empty and junk", () => {
@@ -52,7 +54,8 @@ describe("parseRows", () => {
   });
 
   test("does not mistake a profile link in the body for the author", () => {
-    const html = '<table><tr class="athing comtr" id="10"><td><span class="comhead"><span class="age"></span></span><div class="commtext"><a href="user?id=someone">someone</a></div></td></tr></table>';
+    const html =
+      '<table><tr class="athing comtr" id="10"><td><span class="comhead"><span class="age"></span></span><div class="commtext"><a href="user?id=someone">someone</a></div></td></tr></table>';
     expect(parseRows(html)[0]?.author).toBeNull();
   });
 
@@ -274,8 +277,15 @@ describe("throttle handling", () => {
 
   test("waits out a 403 and then succeeds", async () => {
     // HN serves its soft throttle page ("Sorry.") under 403, not 429.
-    const f = scriptFetch([{ status: 403, headers: RETRY }, { status: 200, body: HTML }]);
-    const tree = await fetchStoryTreeHtml(STORY, { maxWaitMs: 10_000, sleep: clock.sleep, now: clock.now });
+    const f = scriptFetch([
+      { status: 403, headers: RETRY },
+      { status: 200, body: HTML },
+    ]);
+    const tree = await fetchStoryTreeHtml(STORY, {
+      maxWaitMs: 10_000,
+      sleep: clock.sleep,
+      now: clock.now,
+    });
     expect(f.count()).toBe(2);
     expect(tree).not.toBeNull();
     expect(tree!.children.length).toBeGreaterThan(0);
@@ -284,7 +294,10 @@ describe("throttle handling", () => {
   });
 
   test("waits out a 429", async () => {
-    const f = scriptFetch([{ status: 429, headers: RETRY }, { status: 200, body: HTML }]);
+    const f = scriptFetch([
+      { status: 429, headers: RETRY },
+      { status: 200, body: HTML },
+    ]);
     expect(
       await fetchStoryTreeHtml(STORY, { maxWaitMs: 10_000, sleep: clock.sleep, now: clock.now }),
     ).not.toBeNull();
@@ -293,7 +306,10 @@ describe("throttle handling", () => {
   });
 
   test("waits out a 5xx", async () => {
-    const f = scriptFetch([{ status: 503, headers: RETRY }, { status: 200, body: HTML }]);
+    const f = scriptFetch([
+      { status: 503, headers: RETRY },
+      { status: 200, body: HTML },
+    ]);
     expect(
       await fetchStoryTreeHtml(STORY, { maxWaitMs: 10_000, sleep: clock.sleep, now: clock.now }),
     ).not.toBeNull();
@@ -302,7 +318,10 @@ describe("throttle handling", () => {
   });
 
   test("honours Retry-After rather than its own ladder", async () => {
-    const f = scriptFetch([{ status: 429, headers: RETRY }, { status: 200, body: HTML }]);
+    const f = scriptFetch([
+      { status: 429, headers: RETRY },
+      { status: 200, body: HTML },
+    ]);
     expect(
       await fetchStoryTreeHtml(STORY, { maxWaitMs: 10_000, sleep: clock.sleep, now: clock.now }),
     ).not.toBeNull();
@@ -345,7 +364,9 @@ describe("throttle handling", () => {
     // Read on the same clock the code records against, or this measures the
     // gap between the virtual clock and the real one rather than the cool-off.
     expect(throttleRemainingMs(clock.now())).toBe(0);
-    await fetchStoryTreeHtml(STORY, { maxWaitMs: 50, sleep: clock.sleep, now: clock.now }).catch(() => {});
+    await fetchStoryTreeHtml(STORY, { maxWaitMs: 50, sleep: clock.sleep, now: clock.now }).catch(
+      () => {},
+    );
     // A throttle found by one story must slow the whole queue, not just itself.
     expect(throttleRemainingMs(clock.now())).toBeGreaterThan(0);
   });
@@ -354,12 +375,16 @@ describe("throttle handling", () => {
     // The markup-changed case. Distinct from a throttle: this one is a bug in
     // the parser, and the caller turns it into a failed build.
     scriptFetch([{ status: 200, body: "<html><body><p>nothing here</p></body></html>" }]);
-    expect(await fetchStoryTreeHtml(STORY, { maxWaitMs: 5000, sleep: clock.sleep, now: clock.now })).toBeNull();
+    expect(
+      await fetchStoryTreeHtml(STORY, { maxWaitMs: 5000, sleep: clock.sleep, now: clock.now }),
+    ).toBeNull();
   });
 
   test("returns null on a non-throttle error status", async () => {
     scriptFetch([{ status: 404, body: "No such item." }]);
-    expect(await fetchStoryTreeHtml(STORY, { maxWaitMs: 5000, sleep: clock.sleep, now: clock.now })).toBeNull();
+    expect(
+      await fetchStoryTreeHtml(STORY, { maxWaitMs: 5000, sleep: clock.sleep, now: clock.now }),
+    ).toBeNull();
   });
 
   test("serializes concurrent requests rather than bursting", async () => {
@@ -377,7 +402,9 @@ describe("throttle handling", () => {
     }) as unknown as typeof fetch;
 
     await Promise.all(
-      [1, 2, 3, 4].map((id) => fetchStoryTreeHtml(id, { maxWaitMs: 5000, sleep: clock.sleep, now: clock.now })),
+      [1, 2, 3, 4].map((id) =>
+        fetchStoryTreeHtml(id, { maxWaitMs: 5000, sleep: clock.sleep, now: clock.now }),
+      ),
     );
     expect(maxInFlight).toBe(1);
   });
@@ -389,7 +416,9 @@ describe("throttle handling", () => {
       throw new Error("socket hang up");
     }) as unknown as typeof fetch;
 
-    expect(await fetchStoryTreeHtml(STORY, { maxWaitMs: 5000, sleep: clock.sleep, now: clock.now })).toBeNull();
+    expect(
+      await fetchStoryTreeHtml(STORY, { maxWaitMs: 5000, sleep: clock.sleep, now: clock.now }),
+    ).toBeNull();
     expect(i).toBe(3); // MAX_NETWORK_ATTEMPTS
     // Two gaps between three attempts, and the ladder grows rather than flat-lining.
     expect(clock.waits.filter((ms) => ms >= 500)).toHaveLength(2);
@@ -407,7 +436,9 @@ describe("throttle handling", () => {
       await fetchStoryTreeHtml(STORY, { maxWaitMs: 5000, sleep: clock.sleep, now: clock.now }),
     ).not.toBeNull();
     // A later call must still be served, proving the chain advanced.
-    expect(await fetchStoryTreeHtml(2, { maxWaitMs: 5000, sleep: clock.sleep, now: clock.now })).not.toBeNull();
+    expect(
+      await fetchStoryTreeHtml(2, { maxWaitMs: 5000, sleep: clock.sleep, now: clock.now }),
+    ).not.toBeNull();
   });
 });
 

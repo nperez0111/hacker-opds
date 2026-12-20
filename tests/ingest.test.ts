@@ -24,7 +24,8 @@ mock.module("~/core/algolia", () => ({
 // in coverage -- it catches any egress, not just one function.
 const realFetch = globalThis.fetch;
 
-const { ingestEdition, getEditionStories, dueEditions, finalizeDueEditions, dayWindow } = await import("~/core/edition");
+const { ingestEdition, getEditionStories, dueEditions, finalizeDueEditions, dayWindow } =
+  await import("~/core/edition");
 const { saveArticle, getArticle } = await import("~/core/extract");
 const { saveComments, getComments } = await import("~/core/comments");
 const { getDb, resetDbForTests } = await import("~/db/client");
@@ -78,11 +79,19 @@ describe("ingestEdition re-ingest", () => {
       expect(dueEditions()).toContain("2026-10-25");
       hits = [hit(1001)];
       await ingestEdition("2026-10-25");
-      expect(getDb().query<{ state: string }, [string]>("SELECT state FROM editions WHERE date = ?").get("2026-10-25")?.state).toBe("provisional");
+      expect(
+        getDb()
+          .query<{ state: string }, [string]>("SELECT state FROM editions WHERE date = ?")
+          .get("2026-10-25")?.state,
+      ).toBe("provisional");
       expect(dueEditions()).not.toContain("2026-10-25");
       Date.now = () => midnight + 6 * 3600 * 1000;
       expect(finalizeDueEditions()).toContain("2026-10-25");
-      expect(getDb().query<{ state: string }, [string]>("SELECT state FROM editions WHERE date = ?").get("2026-10-25")?.state).toBe("ingested");
+      expect(
+        getDb()
+          .query<{ state: string }, [string]>("SELECT state FROM editions WHERE date = ?")
+          .get("2026-10-25")?.state,
+      ).toBe("ingested");
       expect(getEditionStories("2026-10-25").map((s) => s.id)).toEqual([1001]);
     } finally {
       Date.now = realNow;
@@ -225,9 +234,7 @@ describe("ingestEdition re-ingest", () => {
 
     expect(getEditionStories(DATE)).toHaveLength(0);
     const row = getDb()
-      .query<{ story_count: number }, [string]>(
-        "SELECT story_count FROM editions WHERE date = ?",
-      )
+      .query<{ story_count: number }, [string]>("SELECT story_count FROM editions WHERE date = ?")
       .get(DATE);
     expect(row?.story_count).toBe(0);
   });

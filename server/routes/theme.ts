@@ -1,10 +1,5 @@
 import { defineHandler } from "nitro/h3";
-import {
-  nextTheme,
-  readTheme,
-  safeReturnPath,
-  themeCookie,
-} from "~/web/theme";
+import { nextTheme, readTheme, safeReturnPath, themeCookie } from "~/web/theme";
 
 /**
  * `GET /theme?to=<path>`

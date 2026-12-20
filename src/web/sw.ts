@@ -1339,7 +1339,9 @@ export const APP_JS = `/* hacker-opds */
   }
 })();
 ${READER_JS}
-`.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\n\s+/g, "\n");
+`
+  .replace(/\/\*[\s\S]*?\*\//g, "")
+  .replace(/\n\s+/g, "\n");
 
 /** Web app manifest. Small, and deliberately monochrome. */
 export function webManifest(): string {

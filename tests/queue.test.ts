@@ -126,7 +126,7 @@ describe("coalesce", () => {
     await expect(b).rejects.toThrow("boom");
   });
 
-  test("a synchronous throw becomes a rejected promise, not an exception", () => {
+  test("a synchronous throw becomes a rejected promise, not an exception", async () => {
     // If the IIFE wrapper were missing this would throw before returning,
     // and the key would leak because `.finally` was never attached.
     const p = coalesce("story:5", () => {
@@ -134,7 +134,7 @@ describe("coalesce", () => {
     });
 
     expect(p).toBeInstanceOf(Promise);
-    expect(p).rejects.toThrow("sync failure");
+    await expect(p).rejects.toThrow("sync failure");
   });
 
   test("a synchronous throw still releases the key", async () => {

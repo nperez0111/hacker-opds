@@ -101,9 +101,7 @@ export const DEFAULT_TEXT_SIZE: TextSize = "m";
 
 export const TEXT_SIZE_COOKIE = "size";
 
-const SIZE_BY_ID: ReadonlyMap<string, TextSizeOption> = new Map(
-  TEXT_SIZES.map((s) => [s.id, s]),
-);
+const SIZE_BY_ID: ReadonlyMap<string, TextSizeOption> = new Map(TEXT_SIZES.map((s) => [s.id, s]));
 
 /**
  * Map lookup rather than a string comparison, so a cookie of "__proto__" or

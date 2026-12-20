@@ -70,9 +70,7 @@ const PRECACHE = [
  * placeholder version breaks what would otherwise be a circular definition:
  * the version depends on the source, which depends on the version.
  */
-const SW_VERSION = token(
-  SITE_CSS + APP_JS + serviceWorkerJs({ version: "0", precache: PRECACHE }),
-);
+const SW_VERSION = token(SITE_CSS + APP_JS + serviceWorkerJs({ version: "0", precache: PRECACHE }));
 
 const SW_JS = serviceWorkerJs({ version: SW_VERSION, precache: PRECACHE });
 
@@ -104,11 +102,7 @@ const ASSETS: Record<string, WebAsset> = {
    * would freeze the site's client behaviour permanently.
    */
   "sw.js": asset(SW_JS, "text/javascript; charset=utf-8", false),
-  "manifest.webmanifest": asset(
-    webManifest(),
-    "application/manifest+json; charset=utf-8",
-    false,
-  ),
+  "manifest.webmanifest": asset(webManifest(), "application/manifest+json; charset=utf-8", false),
 };
 
 export function getWebAsset(name: string): WebAsset | null {

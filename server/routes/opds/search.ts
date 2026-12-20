@@ -33,11 +33,7 @@ export default defineHandler((event) => {
    * nothing cheaper to compare. That is fine - a reader paging through results
    * revalidates the page it is on rather than refetching it.
    */
-  return feedResponse(
-    event,
-    searchFeed(results, resolveBase(event)),
-    ACQUISITION_TYPE,
-  );
+  return feedResponse(event, searchFeed(results, resolveBase(event)), ACQUISITION_TYPE);
 });
 
 /** Undefined for anything that is not a plain non-negative integer. */

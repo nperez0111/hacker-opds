@@ -41,8 +41,7 @@ export function requestOrigin(event: H3Event): string {
   if (!host) return event.url.origin;
 
   const proto =
-    headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
-    event.url.protocol.replace(/:$/, "");
+    headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || event.url.protocol.replace(/:$/, "");
 
   return `${proto}://${host}`;
 }

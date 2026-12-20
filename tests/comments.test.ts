@@ -1,20 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import type { CommentNode } from "~/core/tree";
 import type { CommentRow, CommentTreeNode } from "~/core/comments";
-import {
-  buildCommentTree,
-  countReplies,
-  flattenComments,
-  groupThreads,
-} from "~/core/comments";
+import { buildCommentTree, countReplies, flattenComments, groupThreads } from "~/core/comments";
 
 let nextId = 1;
 
-function comment(
-  text: string | null,
-  children: CommentNode[] = [],
-  author = "alice",
-): CommentNode {
+function comment(text: string | null, children: CommentNode[] = [], author = "alice"): CommentNode {
   return {
     id: nextId++,
     type: "comment",
@@ -47,10 +38,7 @@ describe("flattenComments", () => {
   });
 
   test("assigns depth relative to the root thread", () => {
-    const rows = flattenComments(
-      1,
-      story([comment("a", [comment("a1", [comment("a1i")])])]),
-    );
+    const rows = flattenComments(1, story([comment("a", [comment("a1", [comment("a1i")])])]));
     expect(rows.map((r) => r.depth)).toEqual([0, 1, 2]);
   });
 
@@ -174,11 +162,7 @@ describe("buildCommentTree", () => {
   });
 
   test("keeps several roots side by side, in input order", () => {
-    const rows = [
-      row({ id: 1 }),
-      row({ id: 2, depth: 1, parent_id: 1 }),
-      row({ id: 9 }),
-    ];
+    const rows = [row({ id: 1 }), row({ id: 2, depth: 1, parent_id: 1 }), row({ id: 9 })];
     expect(shape(buildCommentTree(rows))).toEqual([[1, [2]], 9]);
   });
 
@@ -251,7 +235,9 @@ describe("buildCommentTree", () => {
     const rows = flattenComments(1, story([a]));
     const tree = buildCommentTree(rows);
     const texts = (nodes: CommentTreeNode[]): unknown =>
-      nodes.map((n) => (n.children.length ? [n.row.text_html, texts(n.children)] : n.row.text_html));
+      nodes.map((n) =>
+        n.children.length ? [n.row.text_html, texts(n.children)] : n.row.text_html,
+      );
     expect(texts(tree)).toEqual([["a", [["a1", ["a1i"]], "a2"]]]);
   });
 });

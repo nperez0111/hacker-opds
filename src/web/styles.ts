@@ -1172,7 +1172,9 @@ html[data-sw="ready"] p.offline-note[data-offline-ui] {
   }
 }
 ${SETTINGS_CSS}
-${BROWSE_CSS}`.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\n\s+/g, "\n");
+${BROWSE_CSS}`
+  .replace(/\/\*[\s\S]*?\*\//g, "")
+  .replace(/\n\s+/g, "\n");
 
 /** Path the pages link to. The query string carries the content hash. */
 export const SITE_CSS_PATH = "/assets/site.css";

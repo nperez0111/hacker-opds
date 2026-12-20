@@ -79,9 +79,7 @@ export function dueEditions(maxLookbackDays = 7): string[] {
     const date = shiftDate(today(c.editionTz), -i, c.editionTz);
     if (opensAt(date, c.editionTz) > now) continue;
     const row = db
-      .query<{ state: string }, [string]>(
-        "SELECT state FROM editions WHERE date = ?",
-      )
+      .query<{ state: string }, [string]>("SELECT state FROM editions WHERE date = ?")
       .get(date);
     if (!row || row.state === "pending") out.push(date);
   }
@@ -139,11 +137,7 @@ export interface StoryRow {
 export async function ingestEdition(date: string): Promise<StoryRow[]> {
   const c = config();
   const win = dayWindow(date, c.editionTz);
-  const hits = await searchTopStories(
-    win.startUnix,
-    win.endUnix,
-    c.editionStoryLimit,
-  );
+  const hits = await searchTopStories(win.startUnix, win.endUnix, c.editionStoryLimit);
 
   const rows: StoryRow[] = hits.map((h, i) => {
     const url = h.url || null;
@@ -196,9 +190,7 @@ export async function ingestEdition(date: string): Promise<StoryRow[]> {
     dropped =
       keep.length === 0
         ? db
-            .query<{ id: number }, [string]>(
-              "SELECT id FROM stories WHERE edition_date = ?",
-            )
+            .query<{ id: number }, [string]>("SELECT id FROM stories WHERE edition_date = ?")
             .all(win.date)
             .map((r) => r.id)
         : db
@@ -210,9 +202,7 @@ export async function ingestEdition(date: string): Promise<StoryRow[]> {
             .map((r) => r.id);
 
     for (const id of dropped) {
-      db.query("DELETE FROM builds WHERE kind = 'story' AND build_key = ?").run(
-        String(id),
-      );
+      db.query("DELETE FROM builds WHERE kind = 'story' AND build_key = ?").run(String(id));
       // The index has no foreign key to cascade through - a virtual table
       // cannot have one - so a dropped story would otherwise stay searchable
       // and answer with a link to a page that no longer exists.
@@ -232,8 +222,18 @@ export async function ingestEdition(date: string): Promise<StoryRow[]> {
     );
     for (const r of rows) {
       ins.run(
-        r.id, r.edition_date, r.rank, r.title, r.url, r.domain, r.author,
-        r.points, r.num_comments, r.created_at_i, r.story_text, r.is_text_post,
+        r.id,
+        r.edition_date,
+        r.rank,
+        r.title,
+        r.url,
+        r.domain,
+        r.author,
+        r.points,
+        r.num_comments,
+        r.created_at_i,
+        r.story_text,
+        r.is_text_post,
       );
       // Titles are searchable from the moment an edition is ingested, hours
       // before anything is extracted or built. This also republishes a title
@@ -270,13 +270,18 @@ export async function ingestEdition(date: string): Promise<StoryRow[]> {
 export function finalizeDueEditions(): string[] {
   const c = config();
   const db = getDb();
-  const dates = db.query<{ date: string }, []>(
-    "SELECT date FROM editions WHERE state = 'provisional' ORDER BY date",
-  ).all().map((row) => row.date);
+  const dates = db
+    .query<{ date: string }, []>(
+      "SELECT date FROM editions WHERE state = 'provisional' ORDER BY date",
+    )
+    .all()
+    .map((row) => row.date);
   const now = Math.floor(Date.now() / 1000);
   const due = dates.filter((date) => closesAt(date, c.editionTz) <= now);
   for (const date of due) {
-    db.query("UPDATE editions SET state = 'ingested' WHERE date = ? AND state = 'provisional'").run(date);
+    db.query("UPDATE editions SET state = 'ingested' WHERE date = ? AND state = 'provisional'").run(
+      date,
+    );
   }
   return due;
 }
@@ -349,11 +354,7 @@ export function recentStories(limit: number): StoryRow[] {
 }
 
 export function getStory(id: number): StoryRow | null {
-  return (
-    getDb()
-      .query<StoryRow, [number]>("SELECT * FROM stories WHERE id = ?")
-      .get(id) ?? null
-  );
+  return getDb().query<StoryRow, [number]>("SELECT * FROM stories WHERE id = ?").get(id) ?? null;
 }
 
 export function latestEdition(): string | null {
@@ -389,7 +390,8 @@ export function archiveIndex() {
       `SELECT date, story_count, built_at,
          (SELECT title FROM stories WHERE edition_date = e.date ORDER BY rank LIMIT 1) AS headline
        FROM editions e WHERE state != 'pending' ORDER BY date DESC LIMIT 1000`,
-    ).all();
+    )
+    .all();
 }
 
 export function listEditions(limit = 100, offset = 0): EditionSummary[] {
